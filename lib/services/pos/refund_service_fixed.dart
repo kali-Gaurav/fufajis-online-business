@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 /// Enhanced refund service with stock restoration
 ///
@@ -13,7 +14,7 @@ import 'package:flutter/foundation.dart';
 /// This ensures inventory consistency: refunded items = returned stock
 class RefundServiceFixed {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseFunctions _functions = FirebaseFunctions.instance;
+  static const String _supabaseUrl = 'https://YOUR_SUPABASE_URL';
 
   static final RefundServiceFixed _instance = RefundServiceFixed._internal();
 
@@ -51,35 +52,45 @@ class RefundServiceFixed {
     String reason = 'Customer requested refund',
   }) async {
     try {
-      final callable = _functions.httpsCallable('processRefundWithStockRestore');
-
-      final result = await callable.call({
-        'orderId': orderId,
-        'refundAmount': refundAmount,
-        'reason': reason,
-      });
-
-      final data = result.data as Map<String, dynamic>;
-
-      debugPrint(
-        '[RefundServiceFixed] Refund processed successfully. '
-        'Order: $orderId, Amount: ₹$refundAmount, '
-        'Items restored: ${data['itemsRestored']}',
+      final response = await http.post(
+        Uri.parse('$_supabaseUrl/functions/v1/refund-process'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer YOUR_SUPABASE_ANON_KEY',
+        },
+        body: jsonEncode({
+          'orderId': orderId,
+          'refundAmount': refundAmount,
+          'reason': reason,
+        }),
       );
 
-      return data;
-    } on FirebaseFunctionsException catch (e) {
-      debugPrint('[RefundServiceFixed] CloudFunction error: ${e.code} - ${e.message}');
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
 
-      // User-friendly error messages
-      if (e.code == 'not-found') {
-        throw Exception('Order not found');
-      } else if (e.code == 'failed-precondition') {
-        throw Exception('Order has already been refunded');
-      } else if (e.code == 'permission-denied') {
-        throw Exception('You do not have permission to process this refund');
+        debugPrint(
+          '[RefundServiceFixed] Refund processed successfully. '
+          'Order: $orderId, Amount: ₹$refundAmount, '
+          'Items restored: ${data['itemsRestored']}',
+        );
+
+        return data;
       } else {
-        throw Exception('Error processing refund: ${e.message}');
+        final errorData = jsonDecode(response.body) as Map<String, dynamic>;
+        final errorCode = errorData['error'] ?? 'unknown';
+
+        debugPrint('[RefundServiceFixed] Error: $errorCode - ${errorData['message']}');
+
+        // User-friendly error messages
+        if (errorCode == 'not-found') {
+          throw Exception('Order not found');
+        } else if (errorCode == 'failed-precondition') {
+          throw Exception('Order has already been refunded');
+        } else if (errorCode == 'permission-denied') {
+          throw Exception('You do not have permission to process this refund');
+        } else {
+          throw Exception('Error processing refund: ${errorData['message']}');
+        }
       }
     } catch (e) {
       debugPrint('[RefundServiceFixed] Unexpected error: $e');

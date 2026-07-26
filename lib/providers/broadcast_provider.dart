@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 import '../models/broadcast_model.dart';
 
 class BroadcastProvider with ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseFunctions _functions = FirebaseFunctions.instanceFor(region: 'asia-south1');
+  static const String _supabaseUrl = 'https://YOUR_SUPABASE_URL';
 
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _broadcastsSub;
 
@@ -51,8 +52,19 @@ class BroadcastProvider with ChangeNotifier {
     _sendingIds.add(broadcastId);
     notifyListeners();
     try {
-      final callable = _functions.httpsCallable('sendBroadcastCallable');
-      await callable.call({'broadcastId': broadcastId});
+      final response = await http.post(
+        Uri.parse('$_supabaseUrl/functions/v1/send-broadcast'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer YOUR_SUPABASE_ANON_KEY',
+        },
+        body: jsonEncode({'broadcastId': broadcastId}),
+      );
+
+      if (response.statusCode != 200) {
+        _errorMessage = 'Failed to send broadcast: ${response.body}';
+        return false;
+      }
       return true;
     } catch (err) {
       _errorMessage = err.toString();

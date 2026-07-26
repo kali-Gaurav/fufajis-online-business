@@ -1,11 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 /// Enhanced inventory service with pessimistic locking
 ///
 /// This service resolves race conditions in stock deduction by using
-/// a Cloud Function that acquires a lock before reading/deducting stock.
+/// Supabase Edge Functions that acquire a lock before reading/deducting stock.
 ///
 /// Problem solved:
 /// - Two concurrent orders read stock=5
@@ -20,14 +21,14 @@ import 'package:flutter/foundation.dart';
 /// - Release lock
 class InventoryServiceFixed {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseFunctions _functions = FirebaseFunctions.instance;
+  static const String _supabaseUrl = 'https://YOUR_SUPABASE_URL';
 
   static final InventoryServiceFixed _instance = InventoryServiceFixed._internal();
 
   factory InventoryServiceFixed() => _instance;
   InventoryServiceFixed._internal();
 
-  /// Deduct inventory safely using Cloud Function with pessimistic locking
+  /// Deduct inventory safely using Supabase Edge Function with pessimistic locking
   ///
   /// This is the PRIMARY method for deducting stock during order creation.
   /// It ensures atomicity and prevents race conditions.
@@ -51,38 +52,48 @@ class InventoryServiceFixed {
     required String shopId,
   }) async {
     try {
-      final callable = _functions.httpsCallable('deductInventoryAtomic');
-
-      final result = await callable.call({
-        'productId': productId,
-        'quantity': quantity,
-        'orderId': orderId,
-        'shopId': shopId,
-      });
-
-      final data = result.data as Map<String, dynamic>;
-
-      debugPrint(
-        '[InventoryServiceFixed] Stock deducted successfully. '
-        'Product: $productId, Before: ${data['stockBefore']}, '
-        'After: ${data['stockAfter']}, Order: $orderId',
+      final response = await http.post(
+        Uri.parse('$_supabaseUrl/functions/v1/inventory-deduct'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer YOUR_SUPABASE_ANON_KEY',
+        },
+        body: jsonEncode({
+          'productId': productId,
+          'quantity': quantity,
+          'orderId': orderId,
+          'shopId': shopId,
+        }),
       );
 
-      return data;
-    } on FirebaseFunctionsException catch (e) {
-      debugPrint('[InventoryServiceFixed] CloudFunction error: ${e.code} - ${e.message}');
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
 
-      // User-friendly error messages
-      if (e.code == 'resource-exhausted') {
-        throw Exception(
-          'Product is being processed by another order. Please try again in a few seconds.',
+        debugPrint(
+          '[InventoryServiceFixed] Stock deducted successfully. '
+          'Product: $productId, Before: ${data['stockBefore']}, '
+          'After: ${data['stockAfter']}, Order: $orderId',
         );
-      } else if (e.code == 'failed-precondition') {
-        throw Exception(e.message ?? 'Out of stock');
-      } else if (e.code == 'not-found') {
-        throw Exception('Product not found in inventory');
+
+        return data;
       } else {
-        throw Exception('Error deducting inventory: ${e.message}');
+        final errorData = jsonDecode(response.body) as Map<String, dynamic>;
+        final errorCode = errorData['error'] ?? 'unknown';
+
+        debugPrint('[InventoryServiceFixed] Error: $errorCode - ${errorData['message']}');
+
+        // User-friendly error messages
+        if (errorCode == 'resource-exhausted') {
+          throw Exception(
+            'Product is being processed by another order. Please try again in a few seconds.',
+          );
+        } else if (errorCode == 'failed-precondition') {
+          throw Exception(errorData['message'] ?? 'Out of stock');
+        } else if (errorCode == 'not-found') {
+          throw Exception('Product not found in inventory');
+        } else {
+          throw Exception('Error deducting inventory: ${errorData['message']}');
+        }
       }
     } catch (e) {
       debugPrint('[InventoryServiceFixed] Unexpected error: $e');
@@ -96,9 +107,18 @@ class InventoryServiceFixed {
   /// a lock in place. Normal operations should not call this.
   Future<void> releaseLock({required String productId, required String orderId}) async {
     try {
-      final callable = _functions.httpsCallable('releaseInventoryLock');
+      final response = await http.post(
+        Uri.parse('$_supabaseUrl/functions/v1/inventory-release'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer YOUR_SUPABASE_ANON_KEY',
+        },
+        body: jsonEncode({'productId': productId, 'orderId': orderId}),
+      );
 
-      await callable.call({'productId': productId, 'orderId': orderId});
+      if (response.statusCode != 200) {
+        throw Exception('Failed to release lock: ${response.body}');
+      }
 
       debugPrint('[InventoryServiceFixed] Lock released for $productId');
     } catch (e) {
