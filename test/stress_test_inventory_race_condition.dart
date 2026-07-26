@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 /// Stress Test: Inventory Race Condition Fix Verification
 ///
@@ -14,21 +15,15 @@ import 'package:cloud_functions/cloud_functions.dart';
 void main() {
   group('Inventory Race Condition Fix - Stress Tests', () {
     late FirebaseFirestore firestore;
-    late FirebaseFunctions functions;
+    static const String supabaseUrl = 'https://YOUR_SUPABASE_URL';
 
     setUpAll(() {
       // Use emulator for testing (must be running locally)
-      // firebase emulators:start --only firestore,functions
-
       firestore = FirebaseFirestore.instance;
-      functions = FirebaseFunctions.instance;
 
       // Point to emulator if running locally
       if (const bool.fromEnvironment('USE_EMULATOR')) {
         FirebaseFirestore.instance.useFirestoreEmulator('localhost', 8080);
-        FirebaseFunctions.instanceFor(
-          region: 'us-central1',
-        ).useFunctionsEmulator('localhost', 5001);
       }
     });
 
@@ -336,17 +331,22 @@ Future<bool> _attemptDeductInventory({
   String shopId = 'primary',
 }) async {
   try {
-    final functions = FirebaseFunctions.instance;
-    final callable = functions.httpsCallable('deductInventoryAtomic');
+    const supabaseUrl = 'https://YOUR_SUPABASE_URL';
+    final response = await http.post(
+      Uri.parse('$supabaseUrl/functions/v1/inventory-deduct'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer YOUR_SUPABASE_ANON_KEY',
+      },
+      body: jsonEncode({
+        'productId': productId,
+        'quantity': quantity,
+        'orderId': orderId,
+        'shopId': shopId,
+      }),
+    );
 
-    await callable.call({
-      'productId': productId,
-      'quantity': quantity,
-      'orderId': orderId,
-      'shopId': shopId,
-    });
-
-    return true; // Success
+    return response.statusCode == 200; // Success
   } catch (e) {
     print('Order $orderId failed: $e');
     return false; // Failed (expected for some orders)
