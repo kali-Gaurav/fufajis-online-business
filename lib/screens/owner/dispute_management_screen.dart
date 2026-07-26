@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:http/http.dart' as http; import 'dart:convert';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -191,12 +191,20 @@ class _DisputeCardState extends State<_DisputeCard> {
     setState(() => _submitting = true);
     try {
       final allUrls = [...widget.dispute.evidenceUrls, ..._newEvidenceUrls];
-      final callable = FirebaseFunctions.instance.httpsCallable('submitDisputeEvidence');
-      await callable.call({
-        'disputeId': widget.dispute.id,
-        'evidenceUrls': allUrls,
-        'evidenceNotes': _notesController.text.trim(),
-      });
+      final response = await http.post(
+        Uri.parse('https://YOUR_SUPABASE_URL/functions/v1/dispute-evidence-submit'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer YOUR_SUPABASE_ANON_KEY',
+        },
+        body: jsonEncode({
+          'disputeId': widget.dispute.id,
+          'evidenceUrls': allUrls,
+          'evidenceNotes': _notesController.text.trim(),
+        }),
+      );
+      if (response.statusCode != 200) throw Exception('Failed to submit evidence');
+      final result = jsonDecode(response.body);
       if (mounted) {
         ScaffoldMessenger.of(
           context,

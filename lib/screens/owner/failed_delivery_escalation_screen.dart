@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:http/http.dart' as http; import 'dart:convert';
 import 'package:intl/intl.dart';
 import '../../models/order_model.dart';
 import '../../services/notification_service.dart';
@@ -246,15 +246,24 @@ class FailedDeliveryEscalationScreen extends StatelessWidget {
           ? 'Return initiated by dispatcher'
           : 'Cancelled after failed delivery';
 
-      final callable = FirebaseFunctions.instance.httpsCallable('resolveDeliveryException');
-      final response = await callable.call({
-        'orderId': orderId,
-        'action': action,
-        'reason': reason,
-      });
+      final response = await http.post(
+        Uri.parse('https://YOUR_SUPABASE_URL/functions/v1/delivery-exception-resolve'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer YOUR_SUPABASE_ANON_KEY',
+        },
+        body: jsonEncode({
+          'orderId': orderId,
+          'action': action,
+          'reason': reason,
+        }),
+      );
 
-      if (response.data['success'] == true) {
-        return const _EscalationResult.ok();
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['success'] == true) {
+          return const _EscalationResult.ok();
+        }
       }
       return const _EscalationResult.fail('Server failed to resolve exception.');
     } catch (e) {

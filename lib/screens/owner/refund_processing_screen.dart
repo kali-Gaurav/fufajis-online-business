@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:http/http.dart' as http; import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
@@ -461,12 +461,17 @@ class _RefundProcessingScreenState extends State<RefundProcessingScreen> {
 
     if (current.refundMethod == RefundMethod.gateway && newStatus == RefundStatus.processing) {
       try {
-        await FirebaseFunctions.instance.httpsCallable('initiateRazorpayRefund').call(
-          <String, dynamic>{
+        await http.post(
+          Uri.parse('https://YOUR_SUPABASE_URL/functions/v1/refund-razorpay'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer YOUR_SUPABASE_ANON_KEY',
+          },
+          body: jsonEncode({
             'orderId': current.orderId,
             'refundId': current.id,
             'amount': current.amount,
-          },
+          }),
         );
       } catch (e) {
         debugPrint('[RefundProcessing] Gateway refund call failed (non-blocking): $e');
@@ -512,18 +517,23 @@ class _RefundProcessingScreenState extends State<RefundProcessingScreen> {
         // it fails, the owner can complete the transfer manually and record
         // a reference when advancing to `completed`.
         try {
-          final result = await FirebaseFunctions.instance
-              .httpsCallable('initiateBankTransferRefund')
-              .call(<String, dynamic>{
-                'refundId': current.id,
-                'orderId': current.orderId,
-                'customerId': current.customerId,
-                'amount': current.amount,
-                'accountHolderName': current.bankAccountHolderName,
-                'accountNumber': current.bankAccountNumber,
-                'ifsc': current.bankIfsc,
-              });
-          final data = result.data;
+          final response = await http.post(
+            Uri.parse('https://YOUR_SUPABASE_URL/functions/v1/refund-bank-transfer'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer YOUR_SUPABASE_ANON_KEY',
+            },
+            body: jsonEncode({
+              'refundId': current.id,
+              'orderId': current.orderId,
+              'customerId': current.customerId,
+              'amount': current.amount,
+              'accountHolderName': current.bankAccountHolderName,
+              'accountNumber': current.bankAccountNumber,
+              'ifsc': current.bankIfsc,
+            }),
+          );
+          final data = response.statusCode == 200 ? jsonDecode(response.body) : null;
           if (data is Map && data['success'] == true && data['payoutId'] != null) {
             // CRITICAL: Do NOT write directly to Firestore
             // The Cloud Function (initiateBankTransferRefund) has already initiated the payout
