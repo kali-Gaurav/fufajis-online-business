@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../providers/auth_provider.dart';
@@ -103,13 +104,22 @@ class _SmartRouteScreenState extends State<SmartRouteScreen> {
     }
   }
 
-  // ── Call clusterDeliveryOrders Cloud Function ─────────────────────────
+  // ── Call clusterDeliveryOrders via Supabase Edge Function ─────────────────────────
   Future<void> _clusterOrders(List<String> orderIds) async {
     setState(() => _isClustering = true);
     try {
-      final callable = FirebaseFunctions.instance.httpsCallable('clusterDeliveryOrders');
-      final result = await callable.call({'orderIds': orderIds});
-      final data = result.data as Map<String, dynamic>;
+      final response = await http.post(
+        Uri.parse('https://YOUR_SUPABASE_URL/functions/v1/delivery-task-cluster'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer YOUR_SUPABASE_ANON_KEY',
+        },
+        body: jsonEncode({'orderIds': orderIds}),
+      );
+
+      if (response.statusCode != 200) throw Exception('Failed to cluster orders: ${response.body}');
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
       final rawClusters = (data['clusters'] as List<dynamic>?) ?? [];
 
       final trips = <_DeliveryTrip>[];
