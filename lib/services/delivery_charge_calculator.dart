@@ -6,13 +6,13 @@ import 'shop_config_service.dart';
 /// Service for calculating delivery charges based on order subtotal and delivery type
 class DeliveryChargeCalculator {
   /// Threshold for free standard delivery
-  static const double freeDeliveryThreshold = 500.0;
+  static const double freeDeliveryThreshold = 300.0;
 
   /// Threshold for reduced standard delivery charge
-  static const double reducedDeliveryThreshold = 200.0;
+  static const double reducedDeliveryThreshold = 0.0;
 
   /// Standard delivery charge for orders below reduced threshold
-  static const double standardDeliveryChargeBelow200 = 40.0;
+  static const double standardDeliveryChargeBelow200 = 20.0;
 
   /// Standard delivery charge for orders between reduced and free threshold
   static const double standardDeliveryChargeBelow500 = 20.0;

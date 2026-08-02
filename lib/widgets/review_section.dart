@@ -278,7 +278,7 @@ class _ReviewSectionState extends State<ReviewSection> {
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          ..._buildStars(review.rating),
+                          ..._buildStars(review.rating.toDouble()),
                           const SizedBox(width: 8),
                           Text(
                             _formatDate(review.createdAt),
@@ -295,7 +295,7 @@ class _ReviewSectionState extends State<ReviewSection> {
 
             // Review text
             Text(
-              review.comment,
+              review.comment ?? '',
               style: const TextStyle(fontSize: 13),
               maxLines: 4,
               overflow: TextOverflow.ellipsis,

@@ -275,9 +275,9 @@ class _SubscriptionCheckoutScreenState extends State<SubscriptionCheckoutScreen>
         ),
         const SizedBox(height: 12),
         CheckboxListTile(
-          title: const Text(
+          title: Text(
             'I agree to automatic recurring charges every ${_getFrequencyLabel("weekly")}',
-            style: TextStyle(fontSize: 13),
+            style: const TextStyle(fontSize: 13),
           ),
           value: _agreedCount > 0,
           onChanged: (val) => setState(() => _agreedCount = (val ?? false) ? 1 : 0),

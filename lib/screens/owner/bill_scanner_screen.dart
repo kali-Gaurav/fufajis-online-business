@@ -177,7 +177,7 @@ class _BillScannerScreenState extends State<BillScannerScreen> with SingleTicker
           shopId: shopId,
           supplierName: _scanResult!.supplierName,
           billNumber: _scanResult!.billNumber,
-          billDate: _scanResult!.billDate,
+          billDate: DateTime.tryParse(_scanResult!.billDate) ?? DateTime.now(),
           items: poItems,
         );
       }

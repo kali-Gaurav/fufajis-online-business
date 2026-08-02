@@ -32,6 +32,9 @@ class NotificationService {
   Future<void> initialize(BuildContext context) async {
     if (_initialized) return;
 
+    // Fix: Handle cases where initialization starts and widget unmounts
+    if (!context.mounted) return;
+
     // 1. Request notification permissions from user
     NotificationSettings settings = await _fcm.requestPermission(
       alert: true,

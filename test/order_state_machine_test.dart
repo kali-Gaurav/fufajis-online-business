@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fufaji_store/constants/order_status.dart';
+import 'package:fufajis_online/constants/order_status.dart';
 
 void main() {
   group('P0: Order State Machine - Valid Transitions', () {
@@ -158,6 +158,7 @@ void main() {
 
       expect(
         true,
+        isTrue,
         reason:
             'Server must validate using update_order_status_validated(p_order_id, p_current_status, p_new_status)',
       );
@@ -180,6 +181,7 @@ void main() {
 
           expect(
             true,
+            isTrue,
             reason:
                 'Optimistic locking prevents concurrent invalid transitions',
           );
@@ -196,6 +198,7 @@ void main() {
 
       expect(
         true,
+        isTrue,
         reason: 'All transitions logged to order_status_history table',
       );
     });

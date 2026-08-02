@@ -115,14 +115,16 @@ class _AddReviewScreenState extends State<AddReviewScreen> {
       final review = ProductReviewModel(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
         productId: widget.productId,
-        userId: auth.currentUser?.id ?? 'guest',
+        customerId: auth.currentUser?.id ?? 'guest',
+        orderItemId: '', // Optional or default
         userName: auth.currentUser?.name ?? 'Guest',
         userImage: auth.currentUser?.profileImage,
-        rating: _rating,
+        rating: _rating.toInt(),
         comment: comment,
         mediaUrls: mediaUrls,
         createdAt: DateTime.now(),
-        orderId: widget.orderId,
+        updatedAt: DateTime.now(),
+        orderId: widget.orderId ?? '',
         isVerifiedPurchase: widget.orderId != null,
       );
 

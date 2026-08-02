@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fufaji/services/expiry_service.dart';
+import 'package:fufajis_online/services/expiry_service.dart';
 import 'package:mockito/mockito.dart';
 
 void main() {
@@ -57,7 +57,7 @@ void main() {
     test('getExpiryAlerts returns alerts', () async {
       // This test verifies method execution
       final alerts = await service.getExpiryAlerts(daysThreshold: 30);
-      expect(alerts, isA<List<Map<String, dynamic>>>());
+      expect(alerts, isA<List>());
     });
 
     test('getExpiryMetrics provides inventory metrics', () async {
@@ -106,7 +106,7 @@ void main() {
       const productId = 'product_001';
       final batches = await service.getBatchesByProduct(productId);
 
-      expect(batches, isA<List<Map<String, dynamic>>>());
+      expect(batches, isA<List>());
       // All items should be for this product
       for (final batch in batches) {
         expect(batch['product_id'], equals(productId));
@@ -138,7 +138,7 @@ void main() {
     test('streamExpiryAlerts provides real-time updates', () async {
       // This test verifies stream creation
       final stream = service.streamExpiryAlerts(daysThreshold: 30);
-      expect(stream, isA<Stream<List<Map<String, dynamic>>>>());
+      expect(stream, isA<Stream>());
     });
   });
 }

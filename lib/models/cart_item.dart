@@ -43,7 +43,12 @@ class CartItem {
 
   MonetaryValue get totalPrice => price * quantity;
 
-  CartItem copyWith({int? quantity, String? itemNotes}) {
+  CartItem copyWith({
+    int? quantity,
+    String? itemNotes,
+    double? price,
+    MonetaryValue? monetaryPrice,
+  }) {
     return CartItem(
       id: id,
       productId: productId,
@@ -51,7 +56,7 @@ class CartItem {
       productImage: productImage,
       unit: unit,
       quantity: quantity ?? this.quantity,
-      price: price,
+      price: monetaryPrice ?? (price != null ? MonetaryValue(price) : this.price),
       originalPrice: originalPrice,
       discountPercentage: discountPercentage,
       stockQuantity: stockQuantity,

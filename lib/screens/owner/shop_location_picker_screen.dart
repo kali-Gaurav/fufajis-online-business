@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:geocoding/geocoding.dart';
+import 'package:geocoding/geocoding.dart' as gc;
+import 'package:geocoding_platform_interface/geocoding_platform_interface.dart';
 import 'package:provider/provider.dart';
 import '../../utils/app_theme.dart';
 import '../../providers/shop_config_provider.dart';
@@ -49,7 +50,7 @@ class _ShopLocationPickerScreenState extends State<ShopLocationPickerScreen> {
 
     setState(() => _isGeocoding = true);
     try {
-      final locations = await locationFromAddress(query);
+      final locations = await gc.Geocoding().locationFromAddress(query);
       if (locations.isNotEmpty) {
         final loc = locations.first;
         final latLng = LatLng(loc.latitude, loc.longitude);
@@ -71,7 +72,7 @@ class _ShopLocationPickerScreenState extends State<ShopLocationPickerScreen> {
   Future<void> _reverseGeocode(LatLng latLng) async {
     setState(() => _isGeocoding = true);
     try {
-      final placemarks = await placemarkFromCoordinates(latLng.latitude, latLng.longitude);
+      final placemarks = await gc.Geocoding().placemarkFromCoordinates(latLng.latitude, latLng.longitude);
       if (placemarks.isNotEmpty) {
         final p = placemarks.first;
         final formattedAddress = [

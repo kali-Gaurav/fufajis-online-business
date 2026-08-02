@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/shop_config_model.dart';
 import '../models/shop_branch_model.dart';
+import '../models/delivery_configuration.dart';
 import '../services/shop_config_service.dart';
 
 class ShopConfigProvider with ChangeNotifier {
@@ -20,6 +21,26 @@ class ShopConfigProvider with ChangeNotifier {
   List<ShopBranchModel> get branches => _branches;
   bool get isLoading => _isLoading;
   String? get error => _error;
+
+  /// Returns the [DeliveryConfiguration] from Firestore if available,
+  /// falling back to [DeliveryConfiguration.defaultConfig].
+  ///
+  /// The UI should always call this instead of reading raw [ShopConfigModel]
+  /// fields for delivery rules.
+  DeliveryConfiguration get deliveryConfiguration {
+    if (_shopConfig == null) return DeliveryConfiguration.defaultConfig;
+
+    // If a Firestore-backed delivery config exists, parse it
+    // (future: store deliveryConfiguration as a sub-map in Firestore)
+    // For now, hydrate from ShopConfigModel fields as a bridge
+    return DeliveryConfiguration.defaultConfig.copyWith(
+      businessStatus: _shopConfig!.isOpen ? BusinessStatus.open : BusinessStatus.closed,
+      feeConfig: DeliveryFeeConfig(
+        freeDeliveryThreshold: _shopConfig!.minOrderForFreeDelivery,
+        flatDeliveryFee: _shopConfig!.flatDeliveryFee,
+      ),
+    );
+  }
 
   ShopConfigProvider() {
     init();

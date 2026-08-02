@@ -4,6 +4,8 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:local_auth/local_auth.dart' as la;
+import 'package:local_auth_platform_interface/local_auth_platform_interface.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:crypto/crypto.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -16,7 +18,7 @@ class LockoutStatus {
 
 class DeviceSecurityService {
   static final DeviceInfoPlugin _deviceInfoPlugin = DeviceInfoPlugin();
-  static final LocalAuthentication _localAuth = LocalAuthentication();
+  static final la.LocalAuthentication _localAuth = la.LocalAuthentication();
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
 
   static const String _keyDeviceId = 'secure_device_id';
@@ -259,8 +261,8 @@ class DeviceSecurityService {
     try {
       return await _localAuth.authenticate(
         localizedReason: reason,
-        persistAcrossBackgrounding: true,
         biometricOnly: false,
+        persistAcrossBackgrounding: true,
       );
     } catch (e) {
       return false;

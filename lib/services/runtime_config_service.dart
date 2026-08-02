@@ -59,7 +59,7 @@ class RuntimeConfigService {
       // waiting out a slow cold start.
       final response = await http
           .get(configUrl, headers: {'Content-Type': 'application/json'})
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 30));
 
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body);
@@ -68,11 +68,25 @@ class RuntimeConfigService {
         debugPrint('[RuntimeConfig] Successfully loaded configuration');
         if (kDebugMode) {
           debugPrint('[RuntimeConfig] Received keys: ${_config.keys.join(', ')}');
-          if (_config['supabase'] == null) {
-            debugPrint('[RuntimeConfig] CRITICAL: "supabase" section missing in config response!');
-          } else {
-            final sb = _config['supabase'];
-            debugPrint('[RuntimeConfig] Supabase Config: url=${sb['url'] != null}, key=${sb['anonKey'] != null}');
+        }
+        // FIX 2026-07-27 (D3): this check used `!= null`, which is true for an
+        // empty string. The backend was returning anonKey:'' and this logged
+        // "url=true, key=true" while Supabase.initialize() was being skipped.
+        // Check for actual content, and warn in release builds too - Supabase
+        // is the source of truth, a silent miss here disables all writes.
+        final sb = _config['supabase'];
+        if (sb == null) {
+          debugPrint('[RuntimeConfig] CRITICAL: "supabase" section missing in config response!');
+        } else {
+          final hasUrl = (sb['url'] as String?)?.isNotEmpty ?? false;
+          final hasKey = (sb['anonKey'] as String?)?.isNotEmpty ?? false;
+          debugPrint('[RuntimeConfig] Supabase Config: url=$hasUrl, key=$hasKey');
+          if (!hasUrl || !hasKey) {
+            debugPrint(
+              '[RuntimeConfig] CRITICAL: Supabase config incomplete '
+              '(url=$hasUrl, key=$hasKey). Set SUPABASE_URL / SUPABASE_ANON_KEY '
+              'in the Render backend environment.',
+            );
           }
         }
       } else {
@@ -114,15 +128,25 @@ class RuntimeConfigService {
 
   bool get isLoaded => _isLoaded;
 
-  String get apiBaseUrl => _config['apiBaseUrl'] ?? AppConfig.apiBaseUrl;
+  /// Helper to get a string value from config with a fallback.
+  /// Treats empty strings as missing (to trigger the fallback).
+  String _getString(String key, String fallback, {String? subKey}) {
+    final dynamic val = subKey != null ? _config[key]?[subKey] : _config[key];
+    if (val is String && val.isNotEmpty) return val;
+    return fallback;
+  }
 
-  String get razorpayKeyId => _config['payments']?['razorpayKeyId'] ?? AppConfig.razorpayKeyId;
+  String get apiBaseUrl => _getString('apiBaseUrl', AppConfig.apiBaseUrl);
 
-  String get sentryDsn => _config['monitoring']?['sentryDsn'] ?? AppConfig.sentryDsn;
+  String get razorpayKeyId =>
+      _getString('payments', AppConfig.razorpayKeyId, subKey: 'razorpayKeyId');
 
-  String get supabaseUrl => _config['supabase']?['url'] ?? AppConfig.supabaseUrl;
+  String get sentryDsn => _getString('monitoring', AppConfig.sentryDsn, subKey: 'sentryDsn');
 
-  String get supabaseAnonKey => _config['supabase']?['anonKey'] ?? AppConfig.supabaseAnonKey;
+  String get supabaseUrl => _getString('supabase', AppConfig.supabaseUrl, subKey: 'url');
+
+  String get supabaseAnonKey =>
+      _getString('supabase', AppConfig.supabaseAnonKey, subKey: 'anonKey');
 
   double get shopLatitude => (_config['shop']?['latitude'] ?? AppConfig.shopLatitude).toDouble();
 
@@ -132,6 +156,11 @@ class RuntimeConfigService {
       (_config['shop']?['maxDeliveryRadiusKm'] ?? AppConfig.deliveryRadiusKm).toDouble();
 
   bool get whatsappEnabled => _config['features']?['whatsappEnabled'] ?? false;
+
+  String get googleMapsKey => _getString('google', AppConfig.googleMapsKey, subKey: 'mapsKey');
+
+  String get minSupportedVersion =>
+      _getString('app', '1.0.0', subKey: 'minSupportedVersion');
 
   /// Get raw config for debugging
   Map<String, dynamic> get rawConfig => Map.from(_config);

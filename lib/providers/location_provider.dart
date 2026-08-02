@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:geocoding/geocoding.dart';
+import 'package:geocoding/geocoding.dart' as gc;
+import 'package:geocoding_platform_interface/geocoding_platform_interface.dart';
 import '../config/app_config.dart';
 import '../models/user_model.dart';
 import '../services/shop_config_service.dart';
@@ -112,7 +113,7 @@ class LocationProvider with ChangeNotifier {
   // Get address from coordinates
   Future<void> _getAddressFromCoordinates() async {
     try {
-      final placemarks = await placemarkFromCoordinates(
+      final placemarks = await gc.Geocoding().placemarkFromCoordinates(
         _currentPosition!.latitude,
         _currentPosition!.longitude,
       );
@@ -134,7 +135,7 @@ class LocationProvider with ChangeNotifier {
   Future<List<Location>> getLocationsFromQuery(String query) async {
     try {
       if (query.isEmpty) return [];
-      return await locationFromAddress(query);
+      return await gc.Geocoding().locationFromAddress(query);
     } catch (e) {
       return [];
     }

@@ -1,0 +1,8 @@
+# Run these from the repo root in your Windows terminal to update PR #42
+# (git writes are not allowed from the sandbox, so this is a handoff)
+
+git add src/discount.js .loop/coupon-cap/state.md
+git commit -m "fix(coupon-cap): apply maxDiscount cap in applyCoupon (fixes PR #42 CI failure)"
+git push
+
+# Then watch the "test (node 20)" check on PR #42 — it should now pass.

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mockito/mockito.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -14,12 +13,11 @@ import 'package:fufajis_online/models/order_model.dart';
 import 'package:fufajis_online/models/payment_method.dart';
 import 'package:fufajis_online/constants/order_status.dart';
 import 'package:fufajis_online/utils/monetary_value.dart';
-// ignore_for_file: must_be_immutable
 import 'package:fufajis_online/models/user_model.dart';
 
-// ─────────────── Mock Classes ───────────────
+// ─────────────── Mock Classes using Fake ───────────────
 
-class MockSupabaseClient extends Mock implements SupabaseClient {
+class MockSupabaseClient extends Fake implements SupabaseClient {
   final Map<String, List<Map<String, dynamic>>> queryResponses = {};
   final List<Map<String, dynamic>> upsertedRecords = [];
 
@@ -29,7 +27,7 @@ class MockSupabaseClient extends Mock implements SupabaseClient {
   }
 }
 
-class MockPostgrestQueryBuilder extends Mock implements SupabaseQueryBuilder {
+class MockPostgrestQueryBuilder extends Fake implements SupabaseQueryBuilder {
   final String tableName;
   final MockSupabaseClient client;
 
@@ -61,7 +59,7 @@ class MockPostgrestQueryBuilder extends Mock implements SupabaseQueryBuilder {
   }
 }
 
-class MockPostgrestFilterBuilder extends Mock implements PostgrestFilterBuilder<PostgrestList> {
+class MockPostgrestFilterBuilder extends Fake implements PostgrestFilterBuilder<PostgrestList> {
   final PostgrestList data;
   final MockSupabaseClient client;
 
@@ -81,23 +79,29 @@ class MockPostgrestFilterBuilder extends Mock implements PostgrestFilterBuilder<
 
   @override
   PostgrestTransformBuilder<PostgrestList> select([String columns = '*']) => this;
+  
+  @override
+  PostgrestTransformBuilder<PostgrestList> order(String column, {bool ascending = false, bool nullsFirst = false, String? referencedTable}) => this;
 
   @override
-  Future<T> then<T>(FutureOr<T> Function(PostgrestList) onValue, {Function? onError}) {
+  Future<U> then<U>(FutureOr<U> Function(PostgrestList) onValue, {Function? onError}) {
     return Future.value(data).then(onValue, onError: onError);
   }
 }
 
-class MockAWSBedrockService extends Mock implements AWSBedrockService {
+class MockAWSBedrockService extends Fake implements AWSBedrockService {
   String responseText = '# Executive AI Briefing\n- Demand is high\n- Stock is balanced';
 
   @override
   Future<String?> generateComplexReasoning(String prompt, {int maxTokens = 1000}) async {
     return responseText;
   }
+  
+  @override
+  bool get isConfigured => true;
 }
 
-class MockAlertService extends Mock implements AlertService {
+class MockAlertService extends Fake implements AlertService {
   final List<Map<String, dynamic>> generatedSecurityAlerts = [];
 
   @override
@@ -237,7 +241,6 @@ void main() {
     group('ForecastService Tests', () {
       test('generateDemandForecast calculates Holt Smoothing correctly', () async {
         // Setup sales history of product unit quantities
-        // 60 days series. Let's seed orders with created_at relative to now.
         final now = DateTime.now();
         final List<Map<String, dynamic>> rawOrderItems = [];
 
@@ -312,7 +315,6 @@ void main() {
             paymentStatus: 'pending',
             createdAt: DateTime.now(),
             updatedAt: DateTime.now(),
-            // Location far outside branch central boundary
             liveLocation: const GeoPoint(20.0, 70.0),
             deliveryAddress: Address(id: 'addr_1', label: 'Home', latitude: 20.0, longitude: 70.0),
           );

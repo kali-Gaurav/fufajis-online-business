@@ -39,11 +39,8 @@ class ReviewService {
     int limit = 100,
   }) async {
     try {
-      var query = _supabase
-          .from('product_reviews')
-          .select()
-          .order('created_at', ascending: false)
-          .limit(limit);
+      // Use explicit type to avoid transformation builder issues
+      PostgrestFilterBuilder<PostgrestList> query = _supabase.from('product_reviews').select();
 
       if (productId != null) {
         query = query.eq('product_id', productId);
@@ -65,7 +62,9 @@ class ReviewService {
         query = query.eq('is_flagged', true);
       }
 
-      final response = await query;
+      final response = await query
+          .order('created_at', ascending: false)
+          .limit(limit);
       
       return (response as List)
           .map((item) => ProductReviewModel.fromJson(item))
@@ -102,8 +101,9 @@ class ReviewService {
           .from('orders')
           .select('status')
           .eq('id', orderId)
-          .single();
+          .maybeSingle();
 
+      if (response == null) return false;
       final status = response['status'] as String;
       return status == 'delivered';
     } on PostgrestException catch (e) {
@@ -222,12 +222,7 @@ class ReviewService {
     int limit = 50,
   }) async {
     try {
-      var query = _supabase
-          .from('delivery_feedback')
-          .select()
-          .eq('employee_id', employeeId)
-          .order('created_at', ascending: false)
-          .limit(limit);
+      PostgrestFilterBuilder<PostgrestList> query = _supabase.from('delivery_feedback').select().eq('employee_id', employeeId);
 
       if (dateFrom != null) {
         query = query.gte('created_at', dateFrom.toIso8601String());
@@ -237,7 +232,9 @@ class ReviewService {
         query = query.lte('created_at', dateTo.toIso8601String());
       }
 
-      final response = await query;
+      final response = await query
+          .order('created_at', ascending: false)
+          .limit(limit);
 
       return (response as List)
           .map((item) => DeliveryFeedbackModel.fromJson(item))
@@ -323,6 +320,39 @@ class ReviewService {
           .toList();
     } on PostgrestException catch (e) {
       throw Exception('Failed to search reviews: ${e.message}');
+    } catch (e) {
+      throw Exception('Unexpected error: $e');
+    }
+  }
+
+  /// Add an owner response to a review
+  Future<ProductReviewModel> addOwnerResponse(String reviewId, String response) async {
+    try {
+      final res = await _supabase
+          .from('product_reviews')
+          .update({
+            'owner_reply': response,
+            'owner_reply_date': DateTime.now().toIso8601String(),
+            'updated_at': DateTime.now().toIso8601String(),
+          })
+          .eq('id', reviewId)
+          .select()
+          .single();
+
+      return ProductReviewModel.fromJson(res);
+    } on PostgrestException catch (e) {
+      throw Exception('Failed to add owner response: ${e.message}');
+    } catch (e) {
+      throw Exception('Unexpected error: $e');
+    }
+  }
+
+  /// Mark a review as helpful
+  Future<void> markAsHelpful(String reviewId) async {
+    try {
+      await _supabase.rpc('increment_review_helpful_count', params: {'p_review_id': reviewId});
+    } on PostgrestException catch (e) {
+      throw Exception('Failed to mark as helpful: ${e.message}');
     } catch (e) {
       throw Exception('Unexpected error: $e');
     }

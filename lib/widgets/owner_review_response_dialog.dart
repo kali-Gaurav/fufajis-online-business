@@ -125,7 +125,7 @@ class _OwnerReviewResponseDialogState extends State<OwnerReviewResponseDialog> {
                               ),
                               Row(
                                 children: [
-                                  ..._buildStars(widget.review.rating),
+                                  ..._buildStars(widget.review.rating.toDouble()),
                                   const SizedBox(width: 8),
                                   Text(
                                     _formatDate(widget.review.createdAt),
@@ -140,7 +140,7 @@ class _OwnerReviewResponseDialogState extends State<OwnerReviewResponseDialog> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      widget.review.comment,
+                      widget.review.comment ?? '',
                       style: const TextStyle(fontSize: 12),
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,

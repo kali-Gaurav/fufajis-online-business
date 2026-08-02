@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #333; background: #f5f5f5; margin: 0; padding: 20px; }
+    .container { max-width: 500px; margin: 0 auto; background: white; border-radius: 12px; padding: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    .header { text-align: center; margin-bottom: 30px; }
+    .logo { font-size: 28px; font-weight: 800; color: #ea580c; letter-spacing: -0.5px; }
+    .subtitle { color: #6b7280; font-size: 14px; margin-top: 5px; font-weight: 500; }
+    .content { text-align: center; }
+    .message { color: #374151; margin: 20px 0; line-height: 1.6; }
+    .footer {
+      margin-top: 30px;
+      padding-top: 20px;
+      border-top: 1px solid #e5e7eb;
+      color: #9ca3af;
+      font-size: 12px;
+      text-align: center;
+    }
+    <%- include('partials/styles') %>
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo">🛒 Fufaji</div>
+      <div class="subtitle">Your Local Grocery Store</div>
+    </div>
+
+    <div class="content">
+      <%- body %>
+    </div>
+
+    <div class="footer">
+      <p>© 2026 Fufaji Online Business. All rights reserved.</p>
+      <p>Need help? Contact: support@fufaji.app</p>
+    </div>
+  </div>
+</body>
+</html>

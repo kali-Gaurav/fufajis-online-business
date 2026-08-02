@@ -1,0 +1,10 @@
+{
+  "timestamp": "2026-07-26T20:12:13.464Z",
+  "shopId": "472da7df-03b9-4430-86ae-0b1cd6a0f666",
+  "existingCountBefore": 89,
+  "candidateRowsFromBatchFiles": 496,
+  "skippedExisting": 0,
+  "skippedDupWithinBatch": 7,
+  "inserted": 489,
+  "errors": []
+}

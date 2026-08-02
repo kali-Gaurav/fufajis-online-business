@@ -1,7 +1,28 @@
-import 'package:fufaji/models/inventory_models.dart';
+import 'package:fufajis_online/models/inventory_models.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:fufaji/utils/analytics_performance.dart';
+import 'package:fufajis_online/utils/analytics_performance.dart';
 import 'dart:developer' as developer;
+
+import '../providers/cart_provider.dart';
+import '../models/order_model.dart';
+import '../models/product_model.dart';
+
+class ReorderResult {
+  final bool success;
+  final String summaryMessage;
+  final List<String> unavailableItems;
+  final List<String> priceChangedItems;
+
+  ReorderResult({
+    required this.success,
+    required this.summaryMessage,
+    this.unavailableItems = const [],
+    this.priceChangedItems = const [],
+  });
+
+  bool get hasUnavailableItems => unavailableItems.isNotEmpty;
+  bool get hasPriceChanges => priceChangedItems.isNotEmpty;
+}
 
 /// Reorder management service
 /// Handles reorder points, suggestions, and auto-reorder logic
@@ -327,5 +348,73 @@ class ReorderService {
   void _clearReorderCache() {
     developer.log('Clearing reorder cache');
     AnalyticsPerformance.clearCacheKey('reorder_suggestions');
+  }
+
+  /// Populates cart from a previous order with validation (availability, price changes)
+  Future<ReorderResult> populateCartFromOrder({
+    required OrderModel order,
+    required CartProvider cartProvider,
+  }) async {
+    try {
+      developer.log('Populating cart from order: ${order.id}');
+      
+      final List<String> unavailable = [];
+      final List<String> priceChanged = [];
+      int addedCount = 0;
+
+      for (final item in order.items) {
+        try {
+          // Fetch current product state
+          final doc = await FirebaseFirestore.instance.collection('products').doc(item.productId).get();
+          
+          if (!doc.exists) {
+            unavailable.add(item.productName);
+            continue;
+          }
+
+          final currentProduct = ProductModel.fromMap(doc.data()!);
+          
+          if (!currentProduct.isAvailable || currentProduct.stockQuantity <= 0) {
+            unavailable.add(currentProduct.name);
+            continue;
+          }
+
+          // Check for price change
+          if (currentProduct.price.toDouble() != item.price.toDouble()) {
+            priceChanged.add(currentProduct.name);
+          }
+
+          // Add to cart
+          cartProvider.addToCart(currentProduct, quantity: item.quantity);
+          addedCount++;
+
+        } catch (e) {
+          developer.log('Error processing reorder item ${item.productId}: $e');
+          unavailable.add(item.productName);
+        }
+      }
+
+      if (addedCount == 0) {
+        return ReorderResult(
+          success: false,
+          summaryMessage: 'None of the items from this order are currently available.',
+          unavailableItems: unavailable,
+        );
+      }
+
+      return ReorderResult(
+        success: true,
+        summaryMessage: 'Successfully added $addedCount items to your cart.',
+        unavailableItems: unavailable,
+        priceChangedItems: priceChanged,
+      );
+
+    } catch (e) {
+      developer.log('Failed to populate cart from order: $e', error: e);
+      return ReorderResult(
+        success: false,
+        summaryMessage: 'An error occurred while reordering: $e',
+      );
+    }
   }
 }

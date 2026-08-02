@@ -4,14 +4,13 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import 'package:google_sign_in/google_sign_in.dart' as gsi;
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:local_auth/local_auth.dart';
-import 'package:fufajis_online/models/user_model.dart';
+import 'package:local_auth/local_auth.dart' as la;
 import '../models/user_model.dart';
 import '../models/shop_branch_model.dart';
 import '../services/customer_state.dart';
@@ -38,13 +37,16 @@ class ShopInfo {
 class AuthProvider with ChangeNotifier {
   static final AuthProvider instance = AuthProvider._internal();
   factory AuthProvider() => instance;
-  AuthProvider._internal();
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
-  final LocalAuthentication _localAuth = LocalAuthentication();
+  late final gsi.GoogleSignIn _googleSignIn;
+  final la.LocalAuthentication _localAuth = la.LocalAuthentication();
   final AuthService authService = AuthService();
+
+  AuthProvider._internal() {
+    _googleSignIn = gsi.GoogleSignIn.instance;
+  }
 
   UserModel? _currentUser;
   UserModel? get currentUser => _currentUser;
@@ -202,22 +204,17 @@ class AuthProvider with ChangeNotifier {
     DiagnosticsService().logAuthStep(1, 'Starting Google Sign-In');
 
     try {
-      final GoogleSignInAccount? googleUser = await _googleSignIn.authenticate();
-      if (googleUser == null) {
-        DiagnosticsService().logAuthStep(2, 'Google Sign-In cancelled', success: false);
-        _errorMessage = 'Google sign-in cancelled';
-        _isLoading = false;
-        notifyListeners();
-        return false;
-      }
-
+      final gsi.GoogleSignInAccount googleUser = await _googleSignIn.authenticate();
+      
       DiagnosticsService().logAuthStep(2, 'Google auth succeeded: ${googleUser.email}', success: true);
 
-      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
-      final authorization = await googleUser.authorizationClient.authorizeScopes(['email', 'profile', 'openid']);
-      final String accessToken = authorization.accessToken;
+      final gsi.GoogleSignInAuthentication googleAuth = googleUser.authentication;
+      
+      // GoogleSignIn 7.2.0 requires using authorizationClient to get the access token
+      final authz = await googleUser.authorizationClient.authorizeScopes(['email', 'profile']);
+      final String accessToken = authz.accessToken;
 
-      DiagnosticsService().logAuthStep(3, 'Got access token (${accessToken.substring(0, 20)}...)', success: true);
+      DiagnosticsService().logAuthStep(3, 'Got access token (${accessToken.substring(0, accessToken.length > 20 ? 20 : accessToken.length)}...)', success: true);
 
       final AuthCredential credential = GoogleAuthProvider.credential(
         accessToken: accessToken,
@@ -426,8 +423,8 @@ class AuthProvider with ChangeNotifier {
       if (!canCheck) return false;
       return await _localAuth.authenticate(
         localizedReason: 'Authenticate to access Owner Dashboard',
-        persistAcrossBackgrounding: true,
         biometricOnly: false,
+        persistAcrossBackgrounding: true,
       );
     } catch (e) {
       return false;
@@ -705,16 +702,11 @@ class AuthProvider with ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
     try {
-      final GoogleSignInAccount? googleUser = await _googleSignIn.authenticate();
-      if (googleUser == null) {
-        _errorMessage = 'Google sign-in cancelled';
-        _isLoading = false;
-        notifyListeners();
-        return false;
-      }
-      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
-      final authorization = await googleUser.authorizationClient.authorizeScopes(['email', 'profile', 'openid']);
-      final String accessToken = authorization.accessToken;
+      final gsi.GoogleSignInAccount googleUser = await _googleSignIn.authenticate();
+      
+      final gsi.GoogleSignInAuthentication googleAuth = googleUser.authentication;
+      final authz = await googleUser.authorizationClient.authorizeScopes(['email', 'profile']);
+      final String accessToken = authz.accessToken;
 
       final AuthCredential credential = GoogleAuthProvider.credential(
         accessToken: accessToken,

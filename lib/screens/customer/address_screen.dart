@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:geocoding/geocoding.dart';
+import 'package:geocoding/geocoding.dart' as gc;
 import 'package:http/http.dart' as http;
 import '../../utils/app_theme.dart';
 import '../../providers/auth_provider.dart';
@@ -1012,7 +1012,7 @@ class _AddressScreenState extends State<AddressScreen> {
           _isResolvingLink = true;
           _isLoading = true;
         });
-        final placemarks = await placemarkFromCoordinates(lat!, lng!);
+        final placemarks = await gc.Geocoding().placemarkFromCoordinates(lat, lng);
         if (placemarks.isNotEmpty) {
           final place = placemarks.first;
           setState(() {

@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:fufaji/models/inventory_models.dart';
-import 'package:fufaji/services/inventory_service.dart';
+import '../models/inventory_models.dart';
+import '../services/inventory_service.dart';
 import 'dart:developer' as developer;
 
 /// Inventory state management provider
@@ -286,6 +286,11 @@ class InventoryProvider extends ChangeNotifier {
     developer.log('Refreshing purchase orders');
     await _loadPurchaseOrders();
     notifyListeners();
+  }
+
+  // Refresh current state
+  Future<void> refreshAll() async {
+    await refresh();
   }
 
   // Cleanup

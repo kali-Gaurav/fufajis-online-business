@@ -59,8 +59,7 @@ enum OrderStatus {
 
   /// Check if this is a terminal state (no further transitions)
   bool get isTerminal {
-    return this == OrderStatus.delivered ||
-        this == OrderStatus.cancelled ||
+    return this == OrderStatus.cancelled ||
         this == OrderStatus.returned ||
         this == OrderStatus.refunded ||
         this == OrderStatus.completed;
@@ -92,7 +91,7 @@ enum OrderStatus {
       'packed': {'shipped', 'cancelled', 'out_for_delivery'},
       'shipped': {'delivered', 'cancelled'},
       'out_for_delivery': {'delivered', 'cancelled'},
-      'delivered': {'refunded', 'cancelled', 'returned', 'completed'},
+      'delivered': {'refunded', 'returned', 'completed'},
       'completed': {'refunded', 'cancelled', 'returned'},
       'cancelled': {'refunded'},
       'returned': {'refunded'},

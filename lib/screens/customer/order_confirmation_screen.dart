@@ -7,6 +7,7 @@ import '../../models/order_model.dart';
 import '../../models/delivery_type.dart';
 import '../../models/payment_method.dart';
 import '../../providers/order_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../services/notification_service.dart';
 import '../../services/sms_service.dart';
@@ -121,7 +122,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
 
     // Clear cart
     final cartProvider = Provider.of<CartProvider>(context, listen: false);
-    cartProvider.clearCart();
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    cartProvider.clearCart(authProvider.currentUser?.id);
 
     // Send confirmation notification
     final notificationService = NotificationService();
@@ -508,14 +510,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
     return const Column(
       children: [
         Text(
-          'Order Placed Successfully!',
+          '🎉 Order Confirmed',
           style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppTheme.grey900),
-          textAlign: TextAlign.center,
-        ),
-        SizedBox(height: 8),
-        Text(
-          'Thank you for your order',
-          style: TextStyle(fontSize: 14, color: AppTheme.grey600),
           textAlign: TextAlign.center,
         ),
       ],
@@ -563,73 +559,29 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
   }
 
   Widget _buildDeliveryInfoCard() {
-    final formattedDate = DeliveryChargeCalculator.getFormattedDeliveryDate(_order!.deliveryType);
+    final isToday = _order!.scheduledDeliveryDate?.day == DateTime.now().day;
+    final dateLabel = _order!.scheduledDeliveryDate != null 
+        ? (isToday ? "Today" : "Tomorrow")
+        : "";
 
     return FjCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(
-                DeliveryTypeOption.getIcon(_order!.deliveryType),
-                color: DeliveryTypeOption.getColor(_order!.deliveryType),
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                DeliveryTypeOption.fromType(_order!.deliveryType).name,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.grey900,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              const Icon(Icons.access_time, color: AppTheme.grey500, size: 16),
-              const SizedBox(width: 8),
-              const Text(
-                'Estimated Delivery: ',
-                style: TextStyle(fontSize: 13, color: AppTheme.grey600),
-              ),
-              Expanded(
-                child: Text(
-                  formattedDate,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.primary,
-                  ),
-                ),
-              ),
-            ],
+          const Text(
+            "We'll deliver",
+            style: TextStyle(fontSize: 14, color: AppTheme.grey600, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              const Icon(Icons.local_shipping, color: AppTheme.grey500, size: 16),
-              const SizedBox(width: 8),
-              const Text(
-                'Delivery Charge: ',
-                style: TextStyle(fontSize: 13, color: AppTheme.grey600),
-              ),
-              Text(
-                _order!.deliveryCharge.toDouble() == 0
-                    ? 'FREE'
-                    : '₹${_order!.deliveryCharge.round()}',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: _order!.deliveryCharge.toDouble() == 0
-                      ? AppTheme.success
-                      : AppTheme.grey900,
-                ),
-              ),
-            ],
+          Text(
+            _order!.scheduledDeliveryDate != null 
+                ? '$dateLabel\n${_order!.timeSlot ?? "Anytime"}'
+                : 'As soon as possible',
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.primary,
+            ),
           ),
         ],
       ),
@@ -806,98 +758,23 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
   }
 
   Widget _buildPaymentInfoCard() {
-    final paymentMethodName = PaymentMethodOption.getDisplayName(_order!.paymentMethod);
-    final paymentMethodOption = PaymentMethodOption.fromMethod(_order!.paymentMethod);
-
     return FjCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(paymentMethodOption.icon, color: paymentMethodOption.iconColor, size: 20),
-              const SizedBox(width: 8),
-              const Text(
-                'Payment Method',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.grey900,
-                ),
-              ),
-            ],
+          const Text(
+            "Payment",
+            style: TextStyle(fontSize: 14, color: AppTheme.grey600, fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                paymentMethodName,
-                style: const TextStyle(fontSize: 14, color: AppTheme.grey700),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(
-                  color: paymentMethodOption.iconColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  _order!.paymentMethod == PaymentMethod.cod ? 'COD' : 'PAID',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: paymentMethodOption.iconColor,
-                  ),
-                ),
-              ),
-            ],
+          const SizedBox(height: 8),
+          const Text(
+            "Pay when your order arrives.",
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.grey900,
+            ),
           ),
-          if (_order!.paymentId != null) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Text(
-                  'Transaction ID: ',
-                  style: TextStyle(fontSize: 12, color: AppTheme.grey500),
-                ),
-                Expanded(
-                  child: Text(
-                    _order!.paymentId!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.grey800,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ],
-          if (_order!.cashbackEarned.toDouble() > 0) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppTheme.success.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.savings, color: AppTheme.success, size: 20),
-                  const SizedBox(width: 8),
-                  Text(
-                    'You earned ₹${_order!.cashbackEarned.round()} cashback!',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.success,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
       ),
     );

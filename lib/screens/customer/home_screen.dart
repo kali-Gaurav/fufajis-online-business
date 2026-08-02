@@ -7,6 +7,8 @@ import '../../utils/app_theme.dart';
 import '../../utils/responsive.dart';
 import '../../models/product_model.dart';
 import '../../providers/product_provider.dart';
+import '../../providers/cart_provider.dart';
+import '../../utils/product_emoji.dart';
 import '../../widgets/common/fj_card.dart';
 import '../../widgets/common/fj_button.dart';
 import '../../widgets/common/empty_state.dart';
@@ -20,6 +22,18 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedCategory = 0;
+
+  // FIX 2026-07-27 (Loop 2 / S10): per-card quantity selector state, keyed by
+  // product id. Defaults to 1. Feeds CartProvider.addToCart(quantity:) below -
+  // this is the "quantity" feature the product cards were missing entirely.
+  final Map<String, int> _cardQuantities = {};
+
+  int _qtyFor(String productId) => _cardQuantities[productId] ?? 1;
+
+  void _setQty(String productId, int qty, {int min = 1, int max = 99}) {
+    setState(() => _cardQuantities[productId] = qty.clamp(min, max));
+  }
+
   final List<String> _categories = [
     'All',
     'Groceries',
@@ -447,6 +461,34 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
+                // FIX 2026-07-27 (Loop 2 / S10): per-product emoji badge.
+                // main_image_url is a via.placeholder.com stub for every
+                // catalog product today, so the emoji - not the photo - is
+                // what actually identifies the product at a glance.
+                Positioned(
+                  bottom: 8,
+                  left: 8,
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppTheme.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.15),
+                          blurRadius: 3,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      ProductEmoji.forProduct(product),
+                      style: const TextStyle(fontSize: 18),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -519,34 +561,97 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                     ],
                   ),
-                  // Add to Cart Button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 32,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('${product.name} added to cart!'),
-                            duration: const Duration(seconds: 2),
-                            backgroundColor: AppTheme.success,
+                  // FIX 2026-07-27 (Loop 2 / S10/S13): quantity stepper + a
+                  // real Add to Cart action. This button used to only show a
+                  // SnackBar - it never called CartProvider, so nothing was
+                  // ever actually added. Quantity respects the product's
+                  // configured min/max order quantity and current stock.
+                  Builder(builder: (context) {
+                    final qty = _qtyFor(product.id);
+                    final maxQty = product.availableStock > 0
+                        ? product.availableStock.clamp(1, product.maxOrderQuantity)
+                        : product.maxOrderQuantity;
+                    return Row(
+                      children: [
+                        Container(
+                          decoration: BoxDecoration(
+                            border: Border.all(color: AppTheme.grey300),
+                            borderRadius: BorderRadius.circular(6),
                           ),
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        foregroundColor: AppTheme.white,
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              InkWell(
+                                onTap: qty > product.minOrderQuantity
+                                    ? () => _setQty(product.id, qty - 1,
+                                        min: product.minOrderQuantity, max: maxQty)
+                                    : null,
+                                child: const SizedBox(
+                                  width: 26,
+                                  height: 26,
+                                  child: Icon(Icons.remove, size: 14),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 22,
+                                child: Text(
+                                  '$qty',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                              InkWell(
+                                onTap: qty < maxQty
+                                    ? () => _setQty(product.id, qty + 1,
+                                        min: product.minOrderQuantity, max: maxQty)
+                                    : null,
+                                child: const SizedBox(
+                                  width: 26,
+                                  height: 26,
+                                  child: Icon(Icons.add, size: 14),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      child: const Text(
-                        'Add to Cart',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: SizedBox(
+                            height: 32,
+                            child: ElevatedButton(
+                              onPressed: product.isAvailable
+                                  ? () {
+                                      context.read<CartProvider>().addToCart(product, quantity: qty);
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('${qty}x ${product.name} added to cart!'),
+                                          duration: const Duration(seconds: 2),
+                                          backgroundColor: AppTheme.success,
+                                        ),
+                                      );
+                                      _setQty(product.id, 1,
+                                          min: product.minOrderQuantity, max: maxQty);
+                                    }
+                                  : null,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppTheme.primary,
+                                foregroundColor: AppTheme.white,
+                                disabledBackgroundColor: AppTheme.grey300,
+                                padding: EdgeInsets.zero,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                              ),
+                              child: Text(
+                                product.isAvailable ? 'Add to Cart' : 'Out of Stock',
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  }),
                 ],
               ),
             ),

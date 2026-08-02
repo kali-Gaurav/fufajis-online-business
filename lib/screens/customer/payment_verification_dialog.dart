@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
 import '../../utils/app_theme.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 
 class PaymentVerificationDialog extends StatefulWidget {
@@ -61,7 +62,8 @@ class _PaymentVerificationDialogState extends State<PaymentVerificationDialog> {
       _success = true;
     });
 
-    Provider.of<CartProvider>(context, listen: false).clearCart();
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    Provider.of<CartProvider>(context, listen: false).clearCart(auth.currentUser?.id);
 
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) {

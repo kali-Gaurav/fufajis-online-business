@@ -29,7 +29,7 @@ void main() {
       final result = await walletService.addToWallet(
         userId: 'user-123',
         amount: 1000.0,
-        transactionType: 'cashback',
+        transactionType: WalletTransactionType.cashback,
       );
 
       // This should fail or be prevented by server rules

@@ -191,13 +191,13 @@ void main() {
       expect(engine.canRefund(OrderStatus.cancelled), true);
       expect(engine.canRefund(OrderStatus.returned), true);
       expect(engine.canRefund(OrderStatus.pending), false);
-      expect(engine.canRefund(OrderStatus.delivered), false);
+      expect(engine.canRefund(OrderStatus.delivered), true);
     });
   });
 
   group('OrderStatusExtension - Display Properties', () {
     test('OrderStatus.pending has correct display name', () {
-      expect(OrderStatus.pending.displayName, 'Pending');
+      expect(OrderStatus.pending.displayName, 'Pending Payment');
     });
 
     test('OrderStatus.delivered has correct display name', () {
@@ -226,7 +226,7 @@ void main() {
     test('isTerminal property correct for each status', () {
       expect(OrderStatus.pending.isTerminal, false);
       expect(OrderStatus.processing.isTerminal, false);
-      expect(OrderStatus.delivered.isTerminal, true);
+      expect(OrderStatus.delivered.isTerminal, false);
       expect(OrderStatus.cancelled.isTerminal, true);
       expect(OrderStatus.refunded.isTerminal, true);
     });

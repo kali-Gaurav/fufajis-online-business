@@ -13,22 +13,33 @@ class ThemeProvider with ChangeNotifier {
 
   ThemeProvider(SharedPreferences prefs) {
     _prefs = prefs;
-    final savedMode = prefs.getString('themeMode');
-    if (savedMode != null) {
-      _themeMode = ThemeModeType.values.firstWhere(
-        (e) => e.toString() == savedMode,
-        orElse: () => ThemeModeType.system,
-      );
-    }
+    _init();
+  }
 
-    // Load saved locale
-    final savedLocale = prefs.getString('appLocale');
-    if (savedLocale != null) {
-      try {
-        final parts = savedLocale.split('_');
-        _locale = parts.length > 1 ? Locale(parts[0], parts[1]) : Locale(parts[0]);
-      } catch (e) {
-        _locale = const Locale('en');
+  ThemeProvider.withDefaults() {
+    _prefs = null;
+    _init();
+  }
+
+  void _init() {
+    if (_prefs != null) {
+      final savedMode = _prefs!.getString('themeMode');
+      if (savedMode != null) {
+        _themeMode = ThemeModeType.values.firstWhere(
+          (e) => e.toString() == savedMode,
+          orElse: () => ThemeModeType.system,
+        );
+      }
+
+      // Load saved locale
+      final savedLocale = _prefs!.getString('appLocale');
+      if (savedLocale != null) {
+        try {
+          final parts = savedLocale.split('_');
+          _locale = parts.length > 1 ? Locale(parts[0], parts[1]) : Locale(parts[0]);
+        } catch (e) {
+          _locale = const Locale('en');
+        }
       }
     }
   }

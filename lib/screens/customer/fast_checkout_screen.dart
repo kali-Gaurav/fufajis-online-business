@@ -115,7 +115,7 @@ class _FastCheckoutScreenState extends State<FastCheckoutScreen> {
         );
 
         if (finalizedOrder != null && mounted) {
-          cart.clearCart();
+          cart.clearCart(auth.currentUser?.id);
           context.go(
             '/customer/order-confirmation?orderId=${finalizedOrder.id}&orderNumber=${finalizedOrder.orderNumber}',
           );
@@ -130,7 +130,7 @@ class _FastCheckoutScreenState extends State<FastCheckoutScreen> {
         );
         if (success) {
           await orderProvider.createOrder(order.copyWith(status: OrderStatus.confirmed));
-          cart.clearCart();
+          cart.clearCart(auth.currentUser?.id);
           if (mounted) {
             context.go(
               '/customer/order-confirmation?orderId=${order.id}&orderNumber=${order.orderNumber}',
@@ -146,7 +146,7 @@ class _FastCheckoutScreenState extends State<FastCheckoutScreen> {
       } else {
         // COD path
         await orderProvider.createOrder(order.copyWith(status: OrderStatus.confirmed));
-        cart.clearCart();
+        cart.clearCart(auth.currentUser?.id);
         if (mounted) {
           context.go(
             '/customer/order-confirmation?orderId=${order.id}&orderNumber=${order.orderNumber}',

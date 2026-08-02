@@ -9,6 +9,8 @@ import '../services/inventory_alert_service.dart';
 import '../services/expiry_checker_service.dart';
 import '../services/inventory_sync_service.dart';
 import 'dart:async';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../config/supabase_config.dart';
 import '../utils/db_seeder.dart';
 import '../services/storage_service.dart';
 import '../utils/monetary_value.dart';
@@ -28,7 +30,7 @@ class ProductProvider with ChangeNotifier {
   List<String> _wishlistIds = [];
   List<CategoryModel> _categories = [];
   List<LowStockAlert> _lowStockAlerts = [];
-  final SharedPreferences _prefs;
+  final SharedPreferences? _prefs;
 
   // Stream subscriptions for real-time sync
   StreamSubscription<List<ProductModel>>? _allProductsSubscription;
@@ -59,7 +61,16 @@ class ProductProvider with ChangeNotifier {
 
   bool isInWishlist(String productId) => _wishlistIds.contains(productId);
 
-  ProductProvider(this._prefs, {bool enableRemoteData = true}) {
+  ProductProvider(SharedPreferences prefs, {bool enableRemoteData = true}) : _prefs = prefs {
+    _loadWishlist();
+    _setupInventorySyncCallbacks();
+    if (enableRemoteData && _isFirebaseReady) {
+      _initFirestoreListener();
+      _runDailyExpiryChecks();
+    }
+  }
+
+  ProductProvider.withDefaults({bool enableRemoteData = true}) : _prefs = null {
     _loadWishlist();
     _setupInventorySyncCallbacks();
     if (enableRemoteData && _isFirebaseReady) {
@@ -85,7 +96,7 @@ class ProductProvider with ChangeNotifier {
   }
 
   void _loadWishlist() {
-    _wishlistIds = _prefs.getStringList('wishlist_ids') ?? [];
+    _wishlistIds = _prefs?.getStringList('wishlist_ids') ?? [];
   }
 
   void toggleWishlist(String productId) {
@@ -94,7 +105,7 @@ class ProductProvider with ChangeNotifier {
     } else {
       _wishlistIds.add(productId);
     }
-    _prefs.setStringList('wishlist_ids', _wishlistIds);
+    _prefs?.setStringList('wishlist_ids', _wishlistIds);
     notifyListeners();
   }
 
@@ -214,6 +225,15 @@ class ProductProvider with ChangeNotifier {
   bool _hasMoreProducts = true;
   bool get hasMoreProducts => _hasMoreProducts;
 
+  // FIX 2026-07-27 (Loop 2 / S9): Supabase-backed pagination offset. Firestore's
+  // `products` collection was only ever populated by a one-time Firebase Cloud
+  // Function sync (sync_workers.ts) that violates CLAUDE.md rule 0 and was
+  // never confirmed deployed - so of the app's ~585 catalog products, most
+  // never reached Firestore at all. Supabase `products` is the real,
+  // continuously-updated table (source of truth per CLAUDE.md), so it is now
+  // the primary read path. Firestore/Hive remain as fallbacks below.
+  int _supabaseOffset = 0;
+
   Future<void> fetchProductsPaged({int limit = 20, bool isRefresh = false}) async {
     if (_isLoading) return;
     if (!isRefresh && !_hasMoreProducts) return;
@@ -222,11 +242,27 @@ class ProductProvider with ChangeNotifier {
     if (isRefresh) {
       _products = [];
       _lastProductDoc = null;
+      _supabaseOffset = 0;
       _hasMoreProducts = true;
     }
     Future.microtask(() {
       if (hasListeners) notifyListeners();
     });
+
+    // FIX 2026-07-27 (Loop 2 / S9): Supabase `products` is now the primary
+    // read path (see field comment on _supabaseOffset above). Firestore is
+    // tried only if Supabase isn't initialized or the query itself fails;
+    // Hive cache is the last resort for fully offline launches.
+    if (SupabaseConfig.isAvailable) {
+      final gotAny = await _fetchPageFromSupabase(limit: limit);
+      if (gotAny != null) {
+        _isLoading = false;
+        notifyListeners();
+        return;
+      }
+      // gotAny == null means the Supabase call itself threw - fall through
+      // to Firestore/Hive below instead of showing an empty catalog.
+    }
 
     try {
       Query query = _db.collection('products').orderBy('createdAt', descending: true).limit(limit);
@@ -281,6 +317,44 @@ class ProductProvider with ChangeNotifier {
     }
   }
 
+  /// Fetches one page from Supabase `products`. Returns `true`/`false` for a
+  /// normal empty/non-empty page, or `null` if the call itself threw (so the
+  /// caller knows to fall back to Firestore/Hive instead of just stopping).
+  Future<bool?> _fetchPageFromSupabase({required int limit}) async {
+    try {
+      final rows = await SupabaseConfig.client
+          .from('products')
+          .select()
+          .eq('is_active', true)
+          .order('created_at', ascending: false)
+          .range(_supabaseOffset, _supabaseOffset + limit - 1);
+
+      final list = (rows as List).cast<Map<String, dynamic>>();
+      if (list.isEmpty) {
+        _hasMoreProducts = false;
+        return false;
+      }
+
+      final newProducts = list.map((row) => ProductModel.fromSupabaseRow(row)).toList();
+      _products.addAll(newProducts);
+      _supabaseOffset += list.length;
+      _hasMoreProducts = list.length == limit;
+
+      try {
+        await StorageService().put('cached_products', _products.map((p) => p.toMap()).toList());
+      } catch (storageErr) {
+        debugPrint('Error caching products to Hive: $storageErr');
+      }
+
+      _updateCategoriesFromProducts();
+      _updateSpecialSections();
+      return true;
+    } catch (e) {
+      debugPrint('[ProductProvider] Supabase product fetch failed, falling back: $e');
+      return null;
+    }
+  }
+
   void _updateCategoriesFromProducts() {
     // Phase 1 Audit Upgrade: Decouple Logic ID from Localized Display
     final Map<String, CategoryModel> uniqueCats = {};
@@ -325,7 +399,7 @@ class ProductProvider with ChangeNotifier {
     if (_recentlyViewed.length > 10) _recentlyViewed.removeLast();
 
     final ids = _recentlyViewed.map((p) => p.id).toList();
-    _prefs.setStringList('recently_viewed_ids', ids);
+    _prefs?.setStringList('recently_viewed_ids', ids);
     notifyListeners();
   }
 

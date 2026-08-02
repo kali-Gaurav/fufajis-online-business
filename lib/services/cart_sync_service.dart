@@ -80,13 +80,13 @@ class CartSyncService {
       final key = '${localItem.productId}_${localItem.selectedVariant}';
 
       // FIX #2: Fetch current product price from PostgreSQL
-      final { data: product, error: productError } = await supabase
+      final product = await supabase
         .from("products")
         .select("price, id, status")
         .eq("id", localItem.productId)
-        .single();
+        .maybeSingle();
 
-      if (productError != null || product == null || product['status'] != 'active') {
+      if (product == null || product['status'] != 'active') {
         // Product not found or inactive — skip this item
         debugPrint('[CartSyncService] Skipping inactive/missing product: ${localItem.productId}');
         continue;
@@ -99,14 +99,14 @@ class CartSyncService {
         final desiredQty = cloudItem.quantity + localItem.quantity;
 
         // FIX #1: Check available inventory before merging
-        final { data: inventory, error: inventoryError } = await supabase
+        final inventory = await supabase
           .rpc("check_available_stock", {
             "p_product_id": localItem.productId,
             "p_shop_id": localItem.shopId
           })
-          .single();
+          .maybeSingle();
 
-        if (inventoryError != null || inventory == null) {
+        if (inventory == null) {
           debugPrint('[CartSyncService] Failed to check inventory for ${localItem.productId}');
           continue;
         }
@@ -127,14 +127,14 @@ class CartSyncService {
         );
       } else {
         // New item — also check inventory and use current price
-        final { data: inventory, error: inventoryError } = await supabase
+        final inventory = await supabase
           .rpc("check_available_stock", {
             "p_product_id": localItem.productId,
             "p_shop_id": localItem.shopId
           })
-          .single();
+          .maybeSingle();
 
-        if (inventoryError != null || inventory == null) {
+        if (inventory == null) {
           debugPrint('[CartSyncService] Failed to check inventory for ${localItem.productId}');
           continue;
         }

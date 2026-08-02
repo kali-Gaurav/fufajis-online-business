@@ -13,6 +13,12 @@ import '../screens/auth/staff_login_screen.dart';
 import '../screens/auth/staff_registration_screen.dart';
 import '../screens/otp_screen.dart';
 import '../screens/role_select_screen.dart';
+// FIX 2026-07-27 (D1): TWO different classes named `SubscriptionModel` exist -
+// one in models/subscription_model.dart and one in services/subscription_service.dart.
+// SubscriptionDetailScreen is typed against the services/ one, so this file must
+// import that and must NOT import models/subscription_model.dart (importing both
+// is an ambiguous-name compile error). See BUILD_FIX_LOOP_20260727.md (D1/S5).
+import '../services/subscription_service.dart';
 import '../screens/customer/customer_shell.dart';
 import '../screens/customer/home_screen.dart';
 import '../screens/customer/cart_screen.dart';
@@ -30,6 +36,7 @@ import '../screens/customer/order_confirmation_screen.dart';
 import '../screens/customer/orders_screen.dart';
 import '../screens/customer/address_screen.dart';
 import '../screens/customer/snap_to_shop_screen.dart';
+import '../screens/customer/voice_order_screen.dart';
 import '../screens/customer/delivery_tracking_screen.dart';
 import '../screens/customer/support_chat_screen.dart';
 import '../screens/customer/wallet_history_screen.dart';
@@ -297,6 +304,7 @@ class AppRouter {
         builder: (context, state, child) => CustomerShell(child: child),
         routes: [
           GoRoute(path: '/customer/home', builder: (context, state) => const HomeScreen()),
+          GoRoute(path: '/customer/voice-order', builder: (context, state) => const VoiceOrderScreen()),
           GoRoute(
             path: '/customer/search',
             builder: (context, state) => SearchScreen(initialQuery: state.uri.queryParameters['q']),
@@ -432,7 +440,7 @@ class AppRouter {
                 FufajiPageTransition(
                   key: state.pageKey,
                   child: SubscriptionDetailScreen(
-                    subscriptionId: state.pathParameters['subscriptionId'] ?? '',
+                    subscription: state.extra as SubscriptionModel,
                   ),
                 ),
           ),
@@ -845,19 +853,27 @@ class AppRouter {
           ),
           GoRoute(
             path: 'products',
-            builder: (context, state) => const VendorProductsManagementScreen(),
+            builder: (context, state) => VendorProductsManagementScreen(
+              vendorId: state.uri.queryParameters['vendorId'] ?? '',
+            ),
           ),
           GoRoute(
             path: 'orders',
-            builder: (context, state) => const VendorOrdersScreen(),
+            builder: (context, state) => VendorOrdersScreen(
+              vendorId: state.uri.queryParameters['vendorId'] ?? '',
+            ),
           ),
           GoRoute(
             path: 'payouts',
-            builder: (context, state) => const VendorPayoutScreen(),
+            builder: (context, state) => VendorPayoutScreen(
+              vendorId: state.uri.queryParameters['vendorId'] ?? '',
+            ),
           ),
           GoRoute(
             path: 'autopayout',
-            builder: (context, state) => const VendorCommissionAutopayoutScreen(),
+            builder: (context, state) => VendorCommissionAutoPayoutScreen(
+              vendorId: state.uri.queryParameters['vendorId'] ?? '',
+            ),
           ),
           GoRoute(
             path: 'disputes',

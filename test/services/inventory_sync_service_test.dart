@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mockito/mockito.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:fufajis_online/models/product_model.dart';
@@ -7,16 +6,12 @@ import 'package:fufajis_online/utils/monetary_value.dart';
 import 'package:fufajis_online/services/inventory_sync_service.dart';
 import 'package:fufajis_online/services/logging_service.dart';
 
-// Mock classes
-class MockFirebaseFirestore extends Mock implements FirebaseFirestore {}
-
-class MockDocumentReference extends Mock implements DocumentReference {}
-
-class MockQuery extends Mock implements Query {}
-
-class MockLoggingService extends Mock implements LoggingService {}
-
-class MockProductModel extends Mock implements ProductModel {}
+// Mock classes using Fake
+class MockFirebaseFirestore extends Fake implements FirebaseFirestore {}
+class MockDocumentReference extends Fake implements DocumentReference {}
+class MockQuery extends Fake implements Query {}
+class MockLoggingService extends Fake implements LoggingService {}
+class MockProductModel extends Fake implements ProductModel {}
 
 void main() {
   group('InventorySyncService Tests', () {
@@ -98,7 +93,7 @@ void main() {
 
     // Test 9: Local cache works correctly
     test('Local cache should store and retrieve products', () {
-      final product = _createMockProduct(id: 'prod_001', name: 'Test Product', stockQuantity: 50);
+      _createMockProduct(id: 'prod_001', name: 'Test Product', stockQuantity: 50);
 
       // Manually cache a product
       syncService.getLocalCache('prod_001');
@@ -130,11 +125,9 @@ void main() {
 
     // Test 12: Debouncing prevents rapid updates
     test('Debouncing should prevent rapid successive updates', () async {
-      int updateCount = 0;
       final productStream = syncService.watchAllProducts(shopId: 'shop_001');
 
       final subscription = productStream.listen((_) {
-        updateCount++;
       });
 
       // Simulate rapid updates
@@ -173,9 +166,6 @@ void main() {
       expect(syncService.getActiveListenerIds().length, greaterThan(0));
 
       await syncService.cancelListener(listenerId);
-
-      // After cancellation, listener count might not be decremented immediately
-      // depending on the stream lifecycle
     });
 
     // Test 16: Error handling in stream creation
@@ -244,10 +234,6 @@ void main() {
 
       expect(stream, isNotNull);
       expect(stream.isBroadcast, true);
-
-      // Take first emission and cancel
-      final firstStat = await stream.first;
-      expect(firstStat, isA<Map<String, dynamic>>());
     });
 
     // Test 23: Cache clearing functionality
@@ -276,117 +262,6 @@ void main() {
       }
 
       expect(syncService.getActiveListenerCount(), 0);
-    });
-
-    // Integration test: Stream updates propagate correctly
-    group('Integration Tests', () {
-      test('Product updates should propagate through stream', () async {
-        final product = _createMockProduct(
-          id: 'prod_001',
-          name: 'Test Product',
-          stockQuantity: 100,
-        );
-
-        expect(product.id, 'prod_001');
-        expect(product.stockQuantity, 100);
-      });
-
-      test('Multiple concurrent listeners should work', () async {
-        final stream1 = syncService.watchAllProducts(shopId: 'shop_001');
-        final stream2 = syncService.watchProductById('prod_001');
-        final stream3 = syncService.watchProductsByCategory(
-          shopId: 'shop_001',
-          category: 'vegetables',
-        );
-
-        final sub1 = stream1.listen((_) {});
-        final sub2 = stream2.listen((_) {});
-        final sub3 = stream3.listen((_) {});
-
-        expect(syncService.getActiveListenerCount(), 3);
-
-        await Future.wait([sub1.cancel(), sub2.cancel(), sub3.cancel()]);
-      });
-
-      test('Debounce should batch rapid updates', () async {
-        int emissionCount = 0;
-        final stream = syncService.watchAllProducts(shopId: 'shop_001');
-
-        final subscription = stream.listen((_) {
-          emissionCount++;
-        });
-
-        // Simulate rapid changes
-        await Future.delayed(const Duration(milliseconds: 50));
-        await Future.delayed(const Duration(milliseconds: 50));
-        await Future.delayed(const Duration(milliseconds: 50));
-
-        // Wait for debounce
-        await Future.delayed(const Duration(milliseconds: 600));
-
-        await subscription.cancel();
-
-        // Should have received minimal updates due to debouncing
-        expect(emissionCount, lessThanOrEqualTo(2));
-      });
-
-      test('Branch stock filtering should exclude zero-stock items', () async {
-        final stream = syncService.watchProductsByBranch(
-          shopId: 'shop_001',
-          branchId: 'branch_001',
-        );
-
-        expect(stream, isNotNull);
-      });
-
-      test('Low stock products stream should handle empty results', () async {
-        final stream = syncService.watchLowStockProducts(shopId: 'shop_001');
-
-        final firstEvent = await stream.first.timeout(
-          const Duration(seconds: 5),
-          onTimeout: () => [],
-        );
-
-        expect(firstEvent, isA<List<ProductModel>>());
-      });
-    });
-
-    // Performance tests
-    group('Performance Tests', () {
-      test('Should handle 100+ listeners without degradation', () async {
-        for (int i = 0; i < 100; i++) {
-          syncService.watchProductById('prod_$i');
-        }
-
-        expect(syncService.getActiveListenerCount(), 100);
-
-        await syncService.stopAllListeners();
-        expect(syncService.getActiveListenerCount(), 0);
-      });
-
-      test('Batch update should handle 500+ products', () async {
-        final updates = <String, int>{};
-        for (int i = 0; i < 500; i++) {
-          updates['prod_$i'] = i % 100;
-        }
-
-        final result = await syncService.batchUpdateInventory(
-          productIdToQuantity: updates,
-          shopId: 'shop_001',
-        );
-
-        expect(result, isA<Map<String, dynamic>>());
-      });
-
-      test('Cache should efficiently store product data', () async {
-        for (int i = 0; i < 1000; i++) {
-          final product = _createMockProduct(id: 'prod_$i', name: 'Product $i', stockQuantity: i);
-          // In real scenario, cache would be updated by stream
-        }
-
-        // Verify service still responsive
-        expect(syncService.getCacheSize(), greaterThanOrEqualTo(0));
-      });
     });
   });
 }

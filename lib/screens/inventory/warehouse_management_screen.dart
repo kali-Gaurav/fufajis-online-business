@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:fufaji/services/warehouse_service.dart';
+import 'package:fufajis_online/services/warehouse_service.dart';
 
 /// Warehouse Management Screen
 /// Manages bin locations, utilization, and stock counting
@@ -13,7 +13,6 @@ class WarehouseManagementScreen extends StatefulWidget {
 class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
   late WarehouseService _warehouseService;
   String? _selectedWarehouse;
-  Map<String, dynamic>? _warehouseStats;
 
   @override
   void initState() {
@@ -114,9 +113,9 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
                   }
 
                   final stats = snapshot.data ?? {};
-                  final binUtilization = (stats['bin_utilization_percentage'] as num?)?.toDouble() ?? 0;
+                  final binUtilization = double.tryParse(stats['bin_utilization_percentage']?.toString() ?? '0') ?? 0;
                   final capacityUtilization =
-                      (stats['capacity_utilization_percentage'] as num?)?.toDouble() ?? 0;
+                      double.tryParse(stats['capacity_utilization_percentage']?.toString() ?? '0') ?? 0;
 
                   return SingleChildScrollView(
                     child: Padding(
@@ -305,8 +304,8 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
             onPressed: () async {
               try {
                 await _warehouseService.performStockCount(
-                  warehouseId: _selectedWarehouse!,
-                  countedBy: 'current_user',
+                  _selectedWarehouse!,
+                  'current_user',
                 );
 
                 if (mounted) {
@@ -366,8 +365,8 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
               try {
                 final quantity = int.parse(quantityController.text);
                 await _warehouseService.removeBinLocation(
-                  binLocationId: bin['id'],
-                  quantityPicked: quantity,
+                  bin['id'] ?? '',
+                  quantity,
                 );
 
                 if (mounted) {

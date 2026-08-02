@@ -130,7 +130,10 @@ class _EnhancedDeliveryTrackingScreenState
     return Card(
       elevation: 0,
       color: isDelayed ? Colors.red[50] : Colors.green[50],
-      border: Border.all(color: isDelayed ? Colors.red[200]! : Colors.green[200]!),
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: isDelayed ? Colors.red[200]! : Colors.green[200]!),
+        borderRadius: BorderRadius.circular(8),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

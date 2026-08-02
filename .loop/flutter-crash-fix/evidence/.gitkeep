@@ -1,0 +1,8 @@
+# Evidence directory for device test captures
+
+This directory should contain:
+- logcat.txt (device logs)
+- build-log.txt (flutter run output)
+- home-screen.png (screenshot)
+- product-detail.png (screenshot)
+- cart-screen.png (screenshot)

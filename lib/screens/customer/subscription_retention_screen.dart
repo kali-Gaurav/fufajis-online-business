@@ -4,7 +4,7 @@ import '../../services/subscription_service.dart';
 import '../../utils/app_theme.dart';
 
 class SubscriptionRetentionScreen extends StatefulWidget {
-  final Subscription? subscription;
+  final SubscriptionModel? subscription;
 
   const SubscriptionRetentionScreen({Key? key, this.subscription}) : super(key: key);
 

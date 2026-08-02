@@ -269,15 +269,13 @@ class VendorService {
       var query = _supabase.client
           .from('vendor_commissions')
           .select()
-          .eq('vendor_id', vendorId)
-          .order('created_at', ascending: false)
-          .limit(limit);
+          .eq('vendor_id', vendorId);
 
       if (status != null) {
         query = query.eq('status', status);
       }
 
-      final response = await query;
+      final response = await query.order('created_at', ascending: false).limit(limit);
       return (response as List).map((c) => VendorCommission.fromJson(c)).toList();
     } catch (e) {
       debugPrint('Error fetching vendor commissions: $e');
@@ -509,14 +507,13 @@ class VendorService {
       var query = _supabase.client
           .from('vendor_disputes')
           .select()
-          .eq('vendor_id', vendorId)
-          .order('created_at', ascending: false);
+          .eq('vendor_id', vendorId);
 
       if (status != null) {
         query = query.eq('status', status);
       }
 
-      final response = await query;
+      final response = await query.order('created_at', ascending: false);
       return (response as List).map((d) => VendorDispute.fromJson(d)).toList();
     } catch (e) {
       debugPrint('Error fetching vendor disputes: $e');

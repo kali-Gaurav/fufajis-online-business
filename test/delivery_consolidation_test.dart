@@ -17,6 +17,7 @@ void main() {
 
       expect(
         true,
+        isTrue,
         reason:
             'All delivery operations must go through PostgreSQL delivery_tasks table',
       );
@@ -33,6 +34,7 @@ void main() {
 
       expect(
         true,
+        isTrue,
         reason:
             'All status transitions must be validated on server by PostgreSQL function',
       );
@@ -49,6 +51,7 @@ void main() {
 
       expect(
         true,
+        isTrue,
         reason:
             'delivery-task-create must validate order is packed before creating task',
       );
@@ -66,6 +69,7 @@ void main() {
 
       expect(
         true,
+        isTrue,
         reason: 'delivery-task-assign validates state machine before assignment',
       );
     });
@@ -82,6 +86,7 @@ void main() {
 
       expect(
         true,
+        isTrue,
         reason: 'delivery-task-transition validates all state transitions',
       );
     });
@@ -101,6 +106,7 @@ void main() {
 
       expect(
         true,
+        isTrue,
         reason:
             'Rider queries use status IN clause, not just status == assigned',
       );
@@ -125,6 +131,7 @@ void main() {
 
       expect(
         true,
+        isTrue,
         reason:
             'All transitions use WHERE status = currentStatus for optimistic locking',
       );
@@ -147,6 +154,7 @@ void main() {
 
       expect(
         true,
+        isTrue,
         reason: 'All transitions recorded to delivery_task_status_history',
       );
     });
@@ -166,6 +174,7 @@ void main() {
 
           expect(
             true,
+            isTrue,
             reason:
                 'Client uses Edge Functions which validate state machine server-side',
           );
@@ -187,6 +196,7 @@ void main() {
 
       expect(
         true,
+        isTrue,
         reason: 'Single delivery_tasks table in PostgreSQL',
       );
     });
@@ -208,6 +218,7 @@ void main() {
 
           expect(
             true,
+            isTrue,
             reason:
                 'UnifiedDeliveryService delegates to server Edge Functions',
           );

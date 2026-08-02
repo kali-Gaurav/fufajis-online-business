@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/product_review_model.dart';
+import 'logging_service.dart';
 
 /// Service for managing review moderation
 /// Allows admins to approve/hide inappropriate reviews
@@ -40,8 +41,8 @@ class ReviewModerationSystem {
       }
 
       return results;
-    } catch (e) {
-      print('Error getting flagged reviews: $e');
+    } catch (e, stack) {
+      LoggingService().error('Error getting flagged reviews', e, stack);
       return [];
     }
   }
@@ -72,8 +73,8 @@ class ReviewModerationSystem {
       }
 
       return results;
-    } catch (e) {
-      print('Error getting pending reviews: $e');
+    } catch (e, stack) {
+      LoggingService().error('Error getting pending reviews', e, stack);
       return [];
     }
   }
@@ -86,10 +87,8 @@ class ReviewModerationSystem {
         'isApproved': true,
         'approvedAt': FieldValue.serverTimestamp(),
       });
-
-      print('Review $reviewId approved');
-    } catch (e) {
-      print('Error approving review: $e');
+    } catch (e, stack) {
+      LoggingService().error('Error approving review', e, stack);
       rethrow;
     }
   }
@@ -103,10 +102,8 @@ class ReviewModerationSystem {
         'hiddenAt': FieldValue.serverTimestamp(),
         'hiddenReason': reason,
       });
-
-      print('Review $reviewId hidden');
-    } catch (e) {
-      print('Error hiding review: $e');
+    } catch (e, stack) {
+      LoggingService().error('Error hiding review', e, stack);
       rethrow;
     }
   }
@@ -115,10 +112,8 @@ class ReviewModerationSystem {
   Future<void> deleteReview(String productId, String reviewId) async {
     try {
       await _db.collection('products').doc(productId).collection('reviews').doc(reviewId).delete();
-
-      print('Review $reviewId deleted');
-    } catch (e) {
-      print('Error deleting review: $e');
+    } catch (e, stack) {
+      LoggingService().error('Error deleting review', e, stack);
       rethrow;
     }
   }
@@ -148,8 +143,8 @@ class ReviewModerationSystem {
         'pending': pendingSnapshot.docs.length,
         'approved': approvedSnapshot.docs.length,
       };
-    } catch (e) {
-      print('Error getting moderation stats: $e');
+    } catch (e, stack) {
+      LoggingService().error('Error getting moderation stats', e, stack);
       return {'flagged': 0, 'pending': 0, 'approved': 0};
     }
   }
@@ -174,8 +169,8 @@ class ReviewModerationSystem {
       }
 
       return reasonCounts;
-    } catch (e) {
-      print('Error getting flag reasons: $e');
+    } catch (e, stack) {
+      LoggingService().error('Error getting flag reasons', e, stack);
       return {};
     }
   }
@@ -190,8 +185,8 @@ class ReviewModerationSystem {
           .get();
 
       return snapshot.docs.map((doc) => ProductReviewModel.fromMap(doc.data())).toList();
-    } catch (e) {
-      print('Error getting user reviews: $e');
+    } catch (e, stack) {
+      LoggingService().error('Error getting user reviews', e, stack);
       return [];
     }
   }
@@ -209,8 +204,8 @@ class ReviewModerationSystem {
 
       // Flag as spam if more than 5 reviews in 24 hours
       return snapshot.docs.length > 5;
-    } catch (e) {
-      print('Error checking spam: $e');
+    } catch (e, stack) {
+      LoggingService().error('Error checking spam', e, stack);
       return false;
     }
   }
@@ -231,24 +226,26 @@ class ReviewModerationSystem {
 
         // Check for suspicious patterns
         bool isSuspicious = false;
+        final comment = review.comment ?? '';
 
         // Pattern 1: Very short review with high rating
-        if (review.comment.length < 5 && review.rating >= 4) {
+        if (comment.length < 5 && review.rating >= 4) {
           isSuspicious = true;
         }
 
         // Pattern 2: All 5-star reviews from same user
-        if (review.rating == 5.0) {
-          final userReviews = await getReviewsByUser(review.userId);
-          if (userReviews.every((r) => r.rating == 5.0) && userReviews.length > 3) {
+        if (review.rating == 5) {
+          final userReviews = await getReviewsByUser(review.customerId);
+          if (userReviews.every((r) => r.rating == 5) && userReviews.length > 3) {
             isSuspicious = true;
           }
         }
 
         // Pattern 3: Repeated text
-        if (review.comment.length > 10) {
-          final wordCount = review.comment.split(' ').length;
-          final uniqueWords = review.comment.split(' ').toSet().length;
+        if (comment.length > 10) {
+          final words = comment.split(' ');
+          final wordCount = words.length;
+          final uniqueWords = words.toSet().length;
           if (uniqueWords < wordCount * 0.5) {
             isSuspicious = true;
           }
@@ -268,26 +265,28 @@ class ReviewModerationSystem {
       }
 
       return suspicious;
-    } catch (e) {
-      print('Error getting suspicious reviews: $e');
+    } catch (e, stack) {
+      LoggingService().error('Error getting suspicious reviews', e, stack);
       return [];
     }
   }
 
   List<String> _getSuspiciousReasons(ProductReviewModel review) {
     final reasons = <String>[];
+    final comment = review.comment ?? '';
 
-    if (review.comment.length < 5 && review.rating >= 4) {
+    if (comment.length < 5 && review.rating >= 4) {
       reasons.add('Very short review with high rating');
     }
 
-    if (review.rating == 5.0) {
+    if (review.rating == 5) {
       reasons.add('Perfect 5-star rating');
     }
 
-    if (review.comment.length > 10) {
-      final wordCount = review.comment.split(' ').length;
-      final uniqueWords = review.comment.split(' ').toSet().length;
+    if (comment.length > 10) {
+      final words = comment.split(' ');
+      final wordCount = words.length;
+      final uniqueWords = words.toSet().length;
       if (uniqueWords < wordCount * 0.5) {
         reasons.add('Repetitive text');
       }

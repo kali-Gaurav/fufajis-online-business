@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Notes</title>
+  <style>
+    body { font-family: sans-serif; max-width: 480px; margin: 2rem auto; padding: 0 1rem; }
+    .search-row { position: relative; margin: 0.75rem 0; }
+    #search { width: 100%; padding: 0.4rem 2rem 0.4rem 0.5rem; box-sizing: border-box; }
+    #clear-search { position: absolute; right: 0.25rem; top: 50%; transform: translateY(-50%);
+                    border: none; background: none; cursor: pointer; font-size: 1rem; display: none; }
+    #result-count { color: #666; font-size: 0.85rem; margin: 0.25rem 0; }
+    #empty-state { color: #999; font-style: italic; }
+    mark { background: #ffe58a; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <h1>My Notes</h1>
+  <input id="new-note" placeholder="Write a note...">
+  <button id="add">Add</button>
+  <div class="search-row">
+    <input id="search" type="search" placeholder="Search notes..." aria-label="Search notes">
+    <button id="clear-search" aria-label="Clear search" title="Clear search">&times;</button>
+  </div>
+  <p id="result-count" hidden></p>
+  <ul id="notes"></ul>
+  <p id="empty-state" hidden></p>
+  <script src="notes.js"></script>
+</body>
+</html>

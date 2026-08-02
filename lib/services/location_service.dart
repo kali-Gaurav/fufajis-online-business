@@ -1,5 +1,6 @@
 import 'package:geolocator/geolocator.dart';
-import 'package:geocoding/geocoding.dart';
+import 'package:geocoding/geocoding.dart' as gc;
+import 'package:geocoding_platform_interface/geocoding_platform_interface.dart';
 import 'package:flutter/foundation.dart';
 
 class LocationService {
@@ -35,7 +36,7 @@ class LocationService {
   /// Reverse geocodes the coordinates to get address details (District/Village)
   Future<Map<String, String>> getAddressFromCoords(double lat, double lng) async {
     try {
-      List<Placemark> placemarks = await placemarkFromCoordinates(lat, lng);
+      List<Placemark> placemarks = await gc.Geocoding().placemarkFromCoordinates(lat, lng);
       if (placemarks.isNotEmpty) {
         Placemark place = placemarks[0];
         return {

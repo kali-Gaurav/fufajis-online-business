@@ -1,7 +1,10 @@
 import 'dart:io';
-import 'package:cloud_functions/cloud_functions.dart';
+// FIX 2026-07-27 (S4): cloud_functions import removed. CLAUDE.md rule 0
+// forbids Firebase Cloud Functions; operational login already goes through
+// the Render backend via ApiClient below, so the only remaining reference
+// was an unreachable FirebaseFunctionsException catch clause.
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:google_sign_in/google_sign_in.dart' as gsignin;
+import 'package:google_sign_in/google_sign_in.dart' as gsi;
 import 'package:flutter/foundation.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'employee_auth_service.dart';
@@ -11,7 +14,7 @@ import '../models/employee_model.dart';
 import '../models/owner_model.dart';
 import 'api_client.dart';
 
-enum AuthResultStatus { ownerAccess, employeeAccess, deliveryAgentAccess, customerAccess, unauthorized, error }
+enum AuthResultStatus { ownerAccess, employeeAccess, deliveryAgentAccess, customerAccess, unauthorized, error, aborted }
 
 class AuthResult {
   final AuthResultStatus status;
@@ -24,7 +27,7 @@ class AuthResult {
 
 class AuthService extends ChangeNotifier {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
-  static final gsignin.GoogleSignIn _googleSignIn = gsignin.GoogleSignIn.instance;
+  static final gsi.GoogleSignIn _googleSignIn = gsi.GoogleSignIn.instance;
 
   String? _currentSessionId;
   bool _isSessionRevoked = false;
@@ -38,7 +41,8 @@ class AuthService extends ChangeNotifier {
   }
 
   /// Unified Operational Sign-In (Owner, Admin, Employee, Delivery Agent)
-  /// Uses ID + Credential (Password/PIN) via secure Cloud Function
+  /// Uses ID + Credential (Password/PIN) verified by the Render backend,
+  /// which mints a Firebase custom token. NOT a Firebase Cloud Function.
   Future<AuthResult> signInOperationalUser(String loginId, String credential, String expectedRole) async {
     try {
       final response = await ApiClient().post('/auth/operational-login', {
@@ -47,7 +51,7 @@ class AuthService extends ChangeNotifier {
         'role': expectedRole,
       });
 
-      final customToken = response['token'] as String?;
+      final customToken = (response.data as Map<String, dynamic>?)?['token'] as String?;
       if (customToken == null) {
         return AuthResult(status: AuthResultStatus.error, message: 'Invalid response from server.');
       }
@@ -73,8 +77,6 @@ class AuthService extends ChangeNotifier {
       }
 
       return AuthResult(status: AuthResultStatus.unauthorized, message: 'Unknown role.');
-    } on FirebaseFunctionsException catch (e) {
-      return AuthResult(status: AuthResultStatus.error, message: e.message ?? 'Authentication failed.');
     } catch (e) {
       return AuthResult(status: AuthResultStatus.error, message: e.toString());
     }
@@ -83,14 +85,19 @@ class AuthService extends ChangeNotifier {
   /// Handle Google Sign-In and check authorization level
   Future<AuthResult> signInWithGoogle() async {
     try {
-      final gsignin.GoogleSignInAccount? googleUser = await _googleSignIn.authenticate();
-      if (googleUser == null) {
-        return AuthResult(status: AuthResultStatus.error, message: 'Google sign-in cancelled');
+      final gsi.GoogleSignInAccount googleUser;
+      try {
+        googleUser = await _googleSignIn.authenticate();
+      } on gsi.GoogleSignInException catch (e) {
+        if (e.code == gsi.GoogleSignInExceptionCode.canceled) {
+          return AuthResult(status: AuthResultStatus.aborted, message: "Google sign-in aborted.");
+        }
+        rethrow;
       }
-
-      final gsignin.GoogleSignInAuthentication googleAuth = googleUser.authentication;
-      final authorization = await googleUser.authorizationClient.authorizeScopes(['email', 'profile', 'openid']);
-      final String accessToken = authorization.accessToken;
+      
+      final gsi.GoogleSignInAuthentication googleAuth = googleUser.authentication;
+      final authz = await googleUser.authorizationClient.authorizeScopes(['email', 'https://www.googleapis.com/auth/contacts.readonly']);
+      final String accessToken = authz.accessToken;
 
       final AuthCredential credential = GoogleAuthProvider.credential(
         accessToken: accessToken,

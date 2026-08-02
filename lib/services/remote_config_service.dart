@@ -121,6 +121,7 @@ class RemoteConfigService {
 
   /// Checks if a mandatory update is required.
   Future<bool> isForceUpdateRequired() async {
+    await ensureInitialized();
     final PackageInfo packageInfo = await PackageInfo.fromPlatform();
     return _isVersionLower(packageInfo.version, minAppVersion);
   }
@@ -130,21 +131,32 @@ class RemoteConfigService {
 
   /// Checks if an optional update is available.
   Future<bool> isOptionalUpdateAvailable() async {
+    await ensureInitialized();
     final PackageInfo packageInfo = await PackageInfo.fromPlatform();
     return _isVersionLower(packageInfo.version, latestAppVersion);
   }
 
   bool _isVersionLower(String current, String target) {
+    if (current.isEmpty || target.isEmpty) return false;
+    
     try {
-      List<int> currentParts = current.split('.').map(int.parse).toList();
-      List<int> targetParts = target.split('.').map(int.parse).toList();
+      // Clean versions (remove build suffixes like +1 or -beta)
+      final cleanCurrent = current.split('+')[0].split('-')[0];
+      final cleanTarget = target.split('+')[0].split('-')[0];
+
+      List<int> currentParts = cleanCurrent.split('.').map((s) => int.tryParse(s) ?? 0).toList();
+      List<int> targetParts = cleanTarget.split('.').map((s) => int.tryParse(s) ?? 0).toList();
+
+      // Ensure we have at least 3 parts for comparison
+      while (currentParts.length < 3) currentParts.add(0);
+      while (targetParts.length < 3) targetParts.add(0);
 
       for (int i = 0; i < 3; i++) {
         if (currentParts[i] < targetParts[i]) return true;
         if (currentParts[i] > targetParts[i]) return false;
       }
     } catch (e) {
-      debugPrint('Version comparison error: $e');
+      debugPrint('Version comparison failed (current=$current, target=$target). App will not prompt for update.');
     }
     return false;
   }

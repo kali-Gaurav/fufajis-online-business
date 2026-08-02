@@ -1,0 +1,13 @@
+PR #42 check run: test (node 20)  — FAILED
+
+$ node test/discount.test.js
+
+assert.js:118
+  throw new AssertionError(...)
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+4000 !== 4800
+
+    at Object.<anonymous> (/repo/test/discount.test.js:8:8)
+
+Exit code 1

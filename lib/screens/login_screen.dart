@@ -201,11 +201,12 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       resizeToAvoidBottomInset: true,
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // ── Hero orange card ────────────────────────────────
-            _HeroHeader(isDark: isDark, topInset: topInset, blobDrift: _blobDrift, blobCtrl: _blobCtrl),
+        child: RepaintBoundary(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // ── Hero orange card ────────────────────────────────
+              _HeroHeader(isDark: isDark, topInset: topInset, blobDrift: _blobDrift, blobCtrl: _blobCtrl),
 
             // ── Form content ────────────────────────────────────
             Padding(
@@ -213,27 +214,18 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  FadeSlideIn(
-                    delay: const Duration(milliseconds: 80),
-                    child: _RoleSectionHeader(isDark: isDark),
-                  ),
+                  _RoleSectionHeader(isDark: isDark),
                   const SizedBox(height: 12),
-                  FadeSlideIn(
-                    delay: const Duration(milliseconds: 120),
-                    child: _RoleSelector(
-                      selected: _selectedRole,
-                      onChanged: (r) => setState(() => _selectedRole = r),
-                    ),
+                  _RoleSelector(
+                    selected: _selectedRole,
+                    onChanged: (r) => setState(() => _selectedRole = r),
                   ),
                   const SizedBox(height: 24),
 
                   // Google sign-in
-                  FadeSlideIn(
-                    delay: const Duration(milliseconds: 180),
-                    child: ScaleBounce(
-                      onTap: _isLoading ? null : _handleGoogleLogin,
-                      child: _GoogleButton(isDark: isDark, isLoading: _isLoading),
-                    ),
+                  ScaleBounce(
+                    onTap: _isLoading ? null : _handleGoogleLogin,
+                    child: _GoogleButton(isDark: isDark, isLoading: _isLoading),
                   ),
 
                   // Apple sign-in (iOS only, per Apple guidelines)
@@ -246,32 +238,26 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                   ],
 
                   const SizedBox(height: 12),
-                  FadeSlideIn(
-                    delay: const Duration(milliseconds: 220),
-                    child: ScaleBounce(
-                      onTap: _isLoading
-                          ? null
-                          : () => context.push('/auth/phone-login?role=${_selectedRole.name}'),
-                      child: _OutlineAuthButton(
-                        isDark: isDark,
-                        icon: Icons.phone_android_rounded,
-                        label: 'Sign in with Phone',
-                      ),
+                  ScaleBounce(
+                    onTap: _isLoading
+                        ? null
+                        : () => context.push('/auth/phone-login?role=${_selectedRole.name}'),
+                    child: _OutlineAuthButton(
+                      isDark: isDark,
+                      icon: Icons.phone_android_rounded,
+                      label: 'Sign in with Phone',
                     ),
                   ),
 
                   const SizedBox(height: 12),
-                  FadeSlideIn(
-                    delay: const Duration(milliseconds: 260),
-                    child: ScaleBounce(
-                      onTap: _isLoading
-                          ? null
-                          : () => context.push('/auth/email-login?role=${_selectedRole.name}'),
-                      child: _OutlineAuthButton(
-                        isDark: isDark,
-                        icon: Icons.email_outlined,
-                        label: 'Sign in with Email',
-                      ),
+                  ScaleBounce(
+                    onTap: _isLoading
+                        ? null
+                        : () => context.push('/auth/email-login?role=${_selectedRole.name}'),
+                    child: _OutlineAuthButton(
+                      isDark: isDark,
+                      icon: Icons.email_outlined,
+                      label: 'Sign in with Email',
                     ),
                   ),
 
@@ -301,7 +287,8 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 ],
               ),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );

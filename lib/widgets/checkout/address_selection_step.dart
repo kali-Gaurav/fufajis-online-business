@@ -153,23 +153,6 @@ class _AddressSelectionStepState extends State<AddressSelectionStep> {
           _buildDeliveryZoneStatus(isInDeliveryZone, locationProvider),
         ],
 
-        const SizedBox(height: 24),
-
-        // Continue button
-        ElevatedButton(
-          onPressed: widget.selectedAddress != null && isInDeliveryZone ? widget.onContinue : null,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppTheme.primary,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            disabledBackgroundColor: AppTheme.grey300,
-          ),
-          child: const Text(
-            'Continue to Payment',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-        ),
       ],
     );
   }

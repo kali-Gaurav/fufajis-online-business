@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:geocoding/geocoding.dart';
+import 'package:geocoding/geocoding.dart' as gc;
+import 'package:geocoding_platform_interface/geocoding_platform_interface.dart';
 import '../../utils/app_theme.dart';
 
 class MapPickerScreen extends StatefulWidget {
@@ -32,7 +33,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
       _isReverseGeocoding = true;
     });
     try {
-      List<Placemark> placemarks = await placemarkFromCoordinates(
+      List<gc.Placemark> placemarks = await gc.Geocoding().placemarkFromCoordinates(
         location.latitude,
         location.longitude,
       );

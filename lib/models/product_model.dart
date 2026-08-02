@@ -255,6 +255,44 @@ class ProductModel {
     return null;
   }
 
+  /// FIX 2026-07-27 (Loop 2 / S9): maps a row from Supabase's `products`
+  /// table (snake_case, flat - see supabase/migrations/20260703202858_
+  /// 08_recreate_products.sql) into the model the customer app already
+  /// renders with. Supabase is now the direct read path for the browse/list
+  /// screens - see product_provider.dart fetchProductsPaged.
+  factory ProductModel.fromSupabaseRow(Map<String, dynamic> row) {
+    final totalQty = (row['total_quantity'] as num?)?.toInt() ?? 0;
+    final reservedQty = (row['reserved_quantity'] as num?)?.toInt() ?? 0;
+    final available = (totalQty - reservedQty).clamp(0, totalQty);
+    final price = (row['price'] as num?)?.toDouble() ?? 0.0;
+    final comparePrice = (row['compare_price'] as num?)?.toDouble();
+    return ProductModel(
+      id: row['id'] as String? ?? '',
+      name: row['name'] as String? ?? '',
+      description: row['description'] as String? ?? '',
+      price: MonetaryValue(price),
+      originalPrice: (comparePrice != null && comparePrice > price) ? MonetaryValue(comparePrice) : null,
+      unit: 'piece',
+      categoryId: (row['category'] as String?) ?? 'other',
+      category: (row['category'] as String?) ?? 'other',
+      subCategory: row['subcategory'] as String? ?? '',
+      shopId: row['shop_id'] as String? ?? '',
+      shopName: 'Fufaji Store',
+      imageUrl: row['main_image_url'] as String? ?? '',
+      images: List<String>.from(row['gallery_images'] as Iterable? ?? []),
+      stockQuantity: totalQty,
+      availableStock: available,
+      reservedStock: reservedQty,
+      soldStock: 0,
+      isAvailable: (row['is_active'] as bool? ?? true) && available > 0,
+      isFeatured: row['is_featured'] as bool? ?? false,
+      tags: List<String>.from(row['tags'] as Iterable? ?? []),
+      district: '',
+      createdAt: _parseDate(row['created_at']) ?? DateTime.now(),
+      updatedAt: _parseDate(row['updated_at']) ?? DateTime.now(),
+    );
+  }
+
   factory ProductModel.fromMap(Map<String, dynamic> map) {
     return ProductModel(
       id: map['id'] as String? ?? '',

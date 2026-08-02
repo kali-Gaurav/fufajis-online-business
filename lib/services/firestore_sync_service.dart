@@ -25,7 +25,7 @@ class FirestoreSyncService {
     if (_isInitialized) return;
 
     try {
-      debugPrint('[FirestoreSync] Initializing sync service...');
+      debugPrint('[FirestoreSync] Initializing sync service v2...');
 
       // Start sync streams
       _syncOrders();
@@ -50,17 +50,26 @@ class FirestoreSyncService {
 
   void _syncOrders() {
     _supabase
-        .from('orders')
-        .on(RealtimeListenTypes.all, ColumnFilter('id', 'neq', null))
-        .eq('user_id', _supabase.auth.currentUser?.id ?? '')
-        .subscribe((payload) {
-          _handleOrderChange(payload);
-        });
+        .channel('public:orders')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'orders',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'user_id',
+            value: _supabase.auth.currentUser?.id,
+          ),
+          callback: (payload) {
+            _handleOrderChange(payload);
+          },
+        )
+        .subscribe();
   }
 
-  Future<void> _handleOrderChange(RealtimeMessage message) async {
+  Future<void> _handleOrderChange(PostgresChangePayload payload) async {
     try {
-      final data = message.newRecord;
+      final data = payload.newRecord;
       final orderId = data['id'] as String?;
 
       if (orderId == null) return;
@@ -105,16 +114,26 @@ class FirestoreSyncService {
 
   void _syncSubscriptions() {
     _supabase
-        .from('subscriptions')
-        .on(RealtimeListenTypes.all, ColumnFilter('customer_id', 'eq', _supabase.auth.currentUser?.id ?? ''))
-        .subscribe((payload) {
-          _handleSubscriptionChange(payload);
-        });
+        .channel('public:subscriptions')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'subscriptions',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'customer_id',
+            value: _supabase.auth.currentUser?.id,
+          ),
+          callback: (payload) {
+            _handleSubscriptionChange(payload);
+          },
+        )
+        .subscribe();
   }
 
-  Future<void> _handleSubscriptionChange(RealtimeMessage message) async {
+  Future<void> _handleSubscriptionChange(PostgresChangePayload payload) async {
     try {
-      final data = message.newRecord;
+      final data = payload.newRecord;
       final subscriptionId = data['id'] as String?;
 
       if (subscriptionId == null) return;
@@ -156,16 +175,21 @@ class FirestoreSyncService {
 
   void _syncVendorPayouts() {
     _supabase
-        .from('vendor_payouts')
-        .on(RealtimeListenTypes.all, ColumnFilter('status', 'neq', null))
-        .subscribe((payload) {
-          _handlePayoutChange(payload);
-        });
+        .channel('public:vendor_payouts')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'vendor_payouts',
+          callback: (payload) {
+            _handlePayoutChange(payload);
+          },
+        )
+        .subscribe();
   }
 
-  Future<void> _handlePayoutChange(RealtimeMessage message) async {
+  Future<void> _handlePayoutChange(PostgresChangePayload payload) async {
     try {
-      final data = message.newRecord;
+      final data = payload.newRecord;
       final payoutId = data['id'] as String?;
       final vendorId = data['vendor_id'] as String?;
 
@@ -217,16 +241,21 @@ class FirestoreSyncService {
 
   void _syncProductInventory() {
     _supabase
-        .from('products')
-        .on(RealtimeListenTypes.all, ColumnFilter('available_stock', 'neq', null))
-        .subscribe((payload) {
-          _handleInventoryChange(payload);
-        });
+        .channel('public:products')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'products',
+          callback: (payload) {
+            _handleInventoryChange(payload);
+          },
+        )
+        .subscribe();
   }
 
-  Future<void> _handleInventoryChange(RealtimeMessage message) async {
+  Future<void> _handleInventoryChange(PostgresChangePayload payload) async {
     try {
-      final data = message.newRecord;
+      final data = payload.newRecord;
       final productId = data['id'] as String?;
 
       if (productId == null) return;
@@ -258,16 +287,21 @@ class FirestoreSyncService {
 
   void _syncDeliveryTracking() {
     _supabase
-        .from('delivery_tracking')
-        .on(RealtimeListenTypes.all, ColumnFilter('order_id', 'neq', null))
-        .subscribe((payload) {
-          _handleDeliveryChange(payload);
-        });
+        .channel('public:delivery_tracking')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'delivery_tracking',
+          callback: (payload) {
+            _handleDeliveryChange(payload);
+          },
+        )
+        .subscribe();
   }
 
-  Future<void> _handleDeliveryChange(RealtimeMessage message) async {
+  Future<void> _handleDeliveryChange(PostgresChangePayload payload) async {
     try {
-      final data = message.newRecord;
+      final data = payload.newRecord;
       final orderId = data['order_id'] as String?;
 
       if (orderId == null) return;
@@ -379,7 +413,8 @@ class FirestoreSyncService {
   /// Clear all Firestore cache (when user logs out)
   Future<void> clearCache() async {
     try {
-      await _firestore.clearPersistentCache();
+      await _firestore.terminate();
+      await _firestore.clearPersistence();
       debugPrint('[FirestoreSync] Cache cleared');
     } catch (e) {
       debugPrint('[FirestoreSync] Cache clear error: $e');

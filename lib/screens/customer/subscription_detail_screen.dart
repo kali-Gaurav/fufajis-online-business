@@ -3,7 +3,7 @@ import '../../services/subscription_service.dart';
 import '../../utils/app_theme.dart';
 
 class SubscriptionDetailScreen extends StatefulWidget {
-  final Subscription subscription;
+  final SubscriptionModel subscription;
 
   const SubscriptionDetailScreen({Key? key, required this.subscription})
       : super(key: key);

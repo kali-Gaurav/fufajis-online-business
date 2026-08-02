@@ -20,38 +20,36 @@ class CacheService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   bool _initialized = false;
 
-  // Initialize service settings
-  Future<void> init() async {
-    if (_initialized) return; // Prevent double initialization
+  // FIX 2026-07-27 (S1): re-entrancy guard. `_initialized` was only set AFTER
+  // the awaits below, so two concurrent init() calls (see main.dart tier
+  // scheduling) both ran the full initialization - the duplicated
+  // "[CacheService] Step 4..." lines in logcat. Callers now share one future.
+  static Future<void>? _inFlight;
 
-    debugPrint('[CacheService] ⚠️ Upstash Redis direct frontend access is DISABLED for security.');
-    _prefs = await SharedPreferences.getInstance();
-    await _activateFirebaseCache();
-    _initialized = true;
+  // Initialize service settings
+  Future<void> init() {
+    if (_initialized) return Future.value();
+    return _inFlight ??= _init();
   }
 
-  Future<void> _activateFirebaseCache() async {
-    try {
-      debugPrint('[CacheService] Step 4: Activating Firebase Cache (Firestore fallback)...');
-      
-      // Fix 1 & 2: Reduced timeout and added graceful failover.
-      // If firestore is unreachable or permission is denied (e.g. guest mode),
-      // we fall back to Local SharedPreferences in 2 seconds instead of hanging for 10.
-      await _firestore
-          .collection('cache')
-          .doc('ping_test')
-          .set({'pingedAt': FieldValue.serverTimestamp()})
-          .timeout(const Duration(seconds: 2));
+  Future<void> _init() async {
+    debugPrint('[CacheService] ⚠️ Upstash Redis direct frontend access is DISABLED for security.');
+    _prefs = await SharedPreferences.getInstance();
 
-      _useFirebaseCache = true;
-      _useLocalFailover = false;
-      debugPrint('👉 [CacheService] Firebase Cache fallback activated successfully.');
-    } catch (e) {
-      _useLocalFailover = true;
-      _useFirebaseCache = false;
-      debugPrint('⚠️ [CacheService] Firebase Cache (Firestore) is unavailable or permission denied ($e).');
-      debugPrint('👉 [CacheService] Activated Local SharedPreferences Failover.');
-    }
+    // FIX 2026-07-27 (S1): the old startup path wrote a `cache/ping_test`
+    // document to Firestore to probe availability. Three problems:
+    //   1. ARCHITECTURE - CLAUDE.md makes Firestore a read-only sync layer.
+    //      The client must not write to it.
+    //   2. COST - a guaranteed write on every cold start, on Spark plan.
+    //   3. STARTUP - Firestore rules deny it, so the probe always burned the
+    //      full 2s timeout before failing over anyway. Pure dead weight.
+    // Cache is now local-first (memory + SharedPreferences), which is what the
+    // probe fell back to on every observed launch regardless.
+    _useLocalFailover = true;
+    _useFirebaseCache = false;
+    debugPrint('👉 [CacheService] Local-first cache active (memory + SharedPreferences).');
+
+    _initialized = true;
   }
 
   // Set cached key-value entry

@@ -15,7 +15,7 @@ import 'dart:convert';
 void main() {
   group('Inventory Race Condition Fix - Stress Tests', () {
     late FirebaseFirestore firestore;
-    static const String supabaseUrl = 'https://YOUR_SUPABASE_URL';
+    const String supabaseUrl = 'https://YOUR_SUPABASE_URL';
 
     setUpAll(() {
       // Use emulator for testing (must be running locally)

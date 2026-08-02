@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/runtime_config_service.dart';
 
@@ -5,17 +6,41 @@ import '../services/runtime_config_service.dart';
 class SupabaseConfig {
   static SupabaseClient? _client;
   static bool _initialized = false;
+  static Future<void>? _inFlight;
 
-  /// Initialize Supabase with Flutter
-  static Future<void> initialize() async {
-    if (_initialized) return;
+  /// Why the init failed, if it did. Surfaced by the workflow verification
+  /// service so a broken source-of-truth is visible instead of silent.
+  static String? lastError;
 
+  /// Initialize Supabase with Flutter.
+  ///
+  /// FIX 2026-07-27 (D3/S1): re-entrancy guard. The old `if (_initialized)`
+  /// check was set only AFTER the await, so two concurrent callers both ran
+  /// the full initialization. Callers now share one future.
+  static Future<void> initialize() {
+    if (_initialized) return Future.value();
+    return _inFlight ??= _initialize();
+  }
+
+  static Future<void> _initialize() async {
     try {
       final url = RuntimeConfig.instance.supabaseUrl;
       final anonKey = RuntimeConfig.instance.supabaseAnonKey;
 
       if (url.isEmpty || anonKey.isEmpty) {
-        print('[Supabase] Warning: URL or Anon Key is empty. Skipping initialization.');
+        // FIX 2026-07-27 (D3): this used to be a `print` warning that scrolled
+        // past unnoticed. Supabase PostgreSQL is the ONLY source of truth
+        // (CLAUDE.md §Database) - with it offline, checkout, inventory,
+        // wallets and orders all silently degrade. Make it impossible to miss.
+        lastError =
+            'Supabase config incomplete (url=${url.isNotEmpty}, key=${anonKey.isNotEmpty}). '
+            'Set SUPABASE_URL / SUPABASE_ANON_KEY in the Render backend environment.';
+        debugPrint('[Supabase] ============================================');
+        debugPrint('[Supabase] CRITICAL: $lastError');
+        debugPrint('[Supabase] Source of truth is OFFLINE. Checkout, inventory,');
+        debugPrint('[Supabase] wallet and order writes will NOT persist.');
+        debugPrint('[Supabase] ============================================');
+        _inFlight = null;
         return;
       }
 
@@ -26,9 +51,12 @@ class SupabaseConfig {
       );
       _client = Supabase.instance.client;
       _initialized = true;
-      print('[Supabase] Initialized successfully at $url');
+      lastError = null;
+      debugPrint('[Supabase] Initialized successfully at $url');
     } catch (e) {
-      print('[Supabase] Initialization failed: $e');
+      lastError = e.toString();
+      debugPrint('[Supabase] CRITICAL: Initialization failed: $e');
+      _inFlight = null;
     }
   }
 

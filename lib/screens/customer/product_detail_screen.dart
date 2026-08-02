@@ -755,10 +755,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> with TickerPr
                             ),
                           ],
                         ),
-                        if (r.comment.isNotEmpty) ...[
+                        if (r.comment != null && r.comment!.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           Text(
-                            r.comment,
+                            r.comment!,
                             style: const TextStyle(color: AppTheme.grey700, fontSize: 13),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,

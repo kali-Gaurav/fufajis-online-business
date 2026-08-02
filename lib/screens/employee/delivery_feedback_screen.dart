@@ -191,7 +191,7 @@ class _DeliveryFeedbackScreenState extends State<DeliveryFeedbackScreen> {
                   _buildMetricCard('Polite', '98%', Icons.sentiment_satisfied),
                   const SizedBox(height: 8),
                   _buildMetricCard('Careful Handling', '94%',
-                      Icons.shield_check),
+                      Icons.security),
                 ],
               ),
             ),

@@ -142,7 +142,7 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.close_circle, size: 80, color: Colors.red[400]),
+              Icon(Icons.cancel, size: 80, color: Colors.red[400]),
               const SizedBox(height: 24),
               const Text(
                 'Application Rejected',
@@ -434,7 +434,7 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: _analytics?.pendingPayoutAmount ?? 0 > 0 ? _requestPayout : null,
+                    onPressed: (_analytics?.pendingPayoutAmount ?? 0) > 0 ? _requestPayout : null,
                     style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary),
                     child: const Text('Request Payout'),
                   ),

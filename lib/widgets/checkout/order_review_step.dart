@@ -115,16 +115,16 @@ class _OrderReviewStepState extends State<OrderReviewStep> {
         ),
         const SizedBox(height: 16),
 
-        // Delivery Address Card
-        _buildAddressCard(),
+        // Order Items Card
+        _buildItemsCard(cartProvider),
         const SizedBox(height: 12),
 
-        // Delivery Type Card
+        // Delivery Card
         _buildDeliveryTypeCard(deliveryFee),
         const SizedBox(height: 12),
 
-        // Order Items Card
-        _buildItemsCard(cartProvider),
+        // Delivery Address Card
+        _buildAddressCard(),
         const SizedBox(height: 12),
 
         // Payment Method Card
@@ -216,7 +216,10 @@ class _OrderReviewStepState extends State<OrderReviewStep> {
   }
 
   Widget _buildDeliveryTypeCard(double charge) {
-    final formattedDate = DeliveryChargeCalculator.getFormattedDeliveryDate(widget.deliveryType);
+    final isToday = widget.scheduledDeliveryDate?.day == DateTime.now().day;
+    final dateLabel = widget.scheduledDeliveryDate != null 
+        ? (isToday ? "Today" : "Tomorrow")
+        : "";
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -239,7 +242,7 @@ class _OrderReviewStepState extends State<OrderReviewStep> {
               Icon(Icons.local_shipping, color: AppTheme.primary, size: 20),
               SizedBox(width: 8),
               Text(
-                'Delivery Type',
+                'Delivery Time',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
@@ -249,48 +252,19 @@ class _OrderReviewStepState extends State<OrderReviewStep> {
             ],
           ),
           const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                widget.deliveryType.displayName,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.grey900,
-                ),
-              ),
-              Text(
-                charge == 0 ? 'FREE' : '₹${charge.round()}',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: charge == 0 ? AppTheme.success : AppTheme.primary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              const Icon(Icons.access_time, color: AppTheme.grey500, size: 14),
-              const SizedBox(width: 4),
-              Text(
-                widget.deliveryType == DeliveryType.scheduled &&
-                        widget.scheduledDeliveryDate != null
-                    ? 'Scheduled: ${_formatDate(widget.scheduledDeliveryDate!)} (${widget.timeSlot ?? "Anytime"})'
-                    : 'Estimated delivery: $formattedDate',
-                style: const TextStyle(fontSize: 12, color: AppTheme.grey500),
-              ),
-            ],
+          Text(
+            widget.scheduledDeliveryDate != null 
+                ? '$dateLabel, ${widget.timeSlot ?? "Anytime"}'
+                : 'As soon as possible',
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.grey900,
+            ),
           ),
         ],
       ),
     );
-  }
-
-  String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year}';
   }
 
   Widget _buildItemsCard(CartProvider cartProvider) {
@@ -392,8 +366,6 @@ class _OrderReviewStepState extends State<OrderReviewStep> {
   }
 
   Widget _buildPaymentMethodCard() {
-    final methodName = widget.paymentMethod.toString().split('.').last;
-
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -407,18 +379,18 @@ class _OrderReviewStepState extends State<OrderReviewStep> {
           ),
         ],
       ),
-      child: Row(
+      child: const Row(
         children: [
-          const Icon(Icons.payment, color: AppTheme.primary, size: 20),
-          const SizedBox(width: 8),
-          const Text(
+          Icon(Icons.payment, color: AppTheme.primary, size: 20),
+          SizedBox(width: 8),
+          Text(
             'Payment',
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppTheme.primary),
           ),
-          const Spacer(),
+          Spacer(),
           Text(
-            methodName.toUpperCase(),
-            style: const TextStyle(
+            'Pay when order arrives',
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
               color: AppTheme.grey900,

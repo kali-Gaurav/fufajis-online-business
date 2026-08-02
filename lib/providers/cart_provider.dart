@@ -820,6 +820,22 @@ class CartProvider with ChangeNotifier {
     debugPrint('[CartProvider] Migrated ${guestItems.length} guest item(s) into verified cart.');
   }
 
+  Map<String, dynamic> toCheckoutPayload() {
+    return {
+      'items': _cartItems.map((item) => {
+        'productId': item.productId,
+        'quantity': item.quantity,
+        'price': item.price,
+        'total': item.price * item.quantity,
+      }).toList(),
+      'subtotal': subtotal,
+      'deliveryCharge': deliveryCharge,
+      'tax': 0.0,
+      'promoCode': _appliedCoupon?.code,
+      'total': total,
+    };
+  }
+
   // Clear cart
   // FIX #5: Now transactional — syncs to cloud BEFORE clearing local cart
   Future<void> clearCart(String? userId) async {
@@ -881,7 +897,7 @@ class CartProvider with ChangeNotifier {
 
         final availableStock = (inventory?['available'] as int?) ?? 0;
 
-        if (inventoryError != null || inventory == null || availableStock < item.quantity) {
+        if (inventory == null || availableStock < item.quantity) {
           // Stock unavailable — return to saved list
           _saveForLaterItems.insert(index, item);
           notifyListeners();

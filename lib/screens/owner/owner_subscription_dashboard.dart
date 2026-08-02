@@ -42,7 +42,7 @@ class _OwnerSubscriptionDashboardState extends State<OwnerSubscriptionDashboard>
   }
 
   Widget _buildMetricsGrid() {
-    return FutureBuilder<List<Subscription>>(
+    return FutureBuilder<List<SubscriptionModel>>(
       future: _loadAllSubscriptions(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -142,7 +142,7 @@ class _OwnerSubscriptionDashboardState extends State<OwnerSubscriptionDashboard>
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),
         const SizedBox(height: 12),
-        FutureBuilder<List<Subscription>>(
+        FutureBuilder<List<SubscriptionModel>>(
           future: _subscriptionService.getHighRiskSubscriptions(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -188,7 +188,7 @@ class _OwnerSubscriptionDashboardState extends State<OwnerSubscriptionDashboard>
     );
   }
 
-  Widget _buildChurnRiskCard(Subscription sub) {
+  Widget _buildChurnRiskCard(SubscriptionModel sub) {
     final riskPercentage = (sub.churnRisk * 100).toStringAsFixed(0);
     final riskColor = _getRiskColor(sub.churnRisk);
 
@@ -269,7 +269,7 @@ class _OwnerSubscriptionDashboardState extends State<OwnerSubscriptionDashboard>
     );
   }
 
-  void _showRetentionOffer(Subscription sub) {
+  void _showRetentionOffer(SubscriptionModel sub) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -320,7 +320,7 @@ class _OwnerSubscriptionDashboardState extends State<OwnerSubscriptionDashboard>
     );
   }
 
-  Future<void> _createOffer(Subscription sub, String offerType) async {
+  Future<void> _createOffer(SubscriptionModel sub, String offerType) async {
     try {
       await _subscriptionService.createRetentionOffer(
         subscriptionId: sub.id,
@@ -389,7 +389,7 @@ class _OwnerSubscriptionDashboardState extends State<OwnerSubscriptionDashboard>
     );
   }
 
-  Future<List<Subscription>> _loadAllSubscriptions() async {
+  Future<List<SubscriptionModel>> _loadAllSubscriptions() async {
     // This would need to be implemented in the service to fetch all subscriptions for the shop
     return [];
   }

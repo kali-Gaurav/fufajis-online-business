@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import 'package:google_sign_in/google_sign_in.dart' as gsi;
 import 'l10n/app_localizations.dart';
 
 import 'providers/theme_provider.dart';
@@ -296,7 +296,8 @@ Future<Widget> _initializeApp() async {
       ShorebirdService().checkForUpdates();
 
       // Initialize Google Sign-In (Identity singleton)
-      await GoogleSignIn.instance.initialize();
+      // GoogleSignIn 7.2.0 requires explicit initialization before use
+      await gsi.GoogleSignIn.instance.initialize();
     } catch (e, stack) {
       LoggingService().error('Tier 3 initialization error', e, stack);
     }
@@ -360,10 +361,25 @@ class FufajiAppWithAsyncInit extends StatefulWidget {
   State<FufajiAppWithAsyncInit> createState() => _FufajiAppWithAsyncInitState();
 }
 
+/// FIX 2026-07-27 (S3): process-wide guard so the startup tiers run exactly
+/// once. `RoleBasedProviderTree` is a StatelessWidget that swaps the provider
+/// subtree when the authenticated role resolves. That swap discards and
+/// recreates `_FufajiAppWithAsyncInitState`, so `initState` fired twice and
+/// Tier 2/3/4 ran twice - visible in logcat as duplicated
+/// "[RuntimeConfig] Loading from ..." and "[CacheService] Step 4 ..." lines,
+/// i.e. two cold-start HTTP calls to the Render free tier per launch.
+bool _startupTiersScheduled = false;
+
 class _FufajiAppWithAsyncInitState extends State<FufajiAppWithAsyncInit> {
   @override
   void initState() {
     super.initState();
+
+    if (_startupTiersScheduled) {
+      debugPrint('[main] Startup tiers already scheduled - skipping duplicate run.');
+      return;
+    }
+    _startupTiersScheduled = true;
 
     // Schedule Tier 2 initialization after first frame (allows UI to render)
     WidgetsBinding.instance.addPostFrameCallback((_) async {

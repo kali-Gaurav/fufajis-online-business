@@ -306,7 +306,7 @@ void main() {
         };
 
         final saved = await addressService.saveAddress(originalAddress, label: 'Home');
-        final addressId = saved['id'];
+        final addressId = saved!['id'];
 
         const updatedAddress = {
           'street': '789 New St',
@@ -319,7 +319,7 @@ void main() {
 
         final fetched = await addressService.getAddress(addressId);
 
-        expect(fetched['street'], '789 New St');
+        expect(fetched!['street'], '789 New St');
       });
 
       test('should delete saved address', () async {
@@ -331,7 +331,7 @@ void main() {
         };
 
         final saved = await addressService.saveAddress(address, label: 'Home');
-        final addressId = saved['id'];
+        final addressId = saved!['id'];
 
         // Delete
         await addressService.deleteAddress(addressId);
@@ -350,13 +350,13 @@ void main() {
         };
 
         final saved = await addressService.saveAddress(address, label: 'Home');
-        const addressId = saved['id'];
+        final addressId = saved!['id'];
 
         await addressService.setDefaultAddress(addressId);
 
         final defaultAddr = await addressService.getDefaultAddress();
 
-        expect(defaultAddr['id'], addressId);
+        expect(defaultAddr!['id'], addressId);
       });
 
       test('should handle address type (home/office/other)', () async {
@@ -480,7 +480,7 @@ void main() {
       });
 
       test('should handle very long address strings', () {
-        const address = {
+        final address = {
           'street': 'A' * 200, // Very long street name
           'city': 'Mumbai',
           'state': 'Maharashtra',

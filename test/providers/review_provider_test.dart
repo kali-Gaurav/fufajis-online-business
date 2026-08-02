@@ -11,7 +11,7 @@ class MockReviewService extends Mock {
   ) async =>
       reviews;
 
-  Future<ProductReviewModel> submitDeliveryFeedback(
+  Future<DeliveryFeedbackModel> submitDeliveryFeedback(
     DeliveryFeedbackModel feedback,
   ) async =>
       feedback;
@@ -37,6 +37,7 @@ class MockReviewService extends Mock {
         productId: '',
         customerId: '',
         orderItemId: '',
+        userName: 'Test User',
         rating: 0,
         tags: const [],
         isFlagged: true,
@@ -92,6 +93,7 @@ void main() {
             productId: 'product1',
             customerId: 'customer1',
             orderItemId: 'orderItem1',
+            userName: 'Test User',
             rating: 5,
             reviewText: 'Great',
             tags: const [],
@@ -120,6 +122,7 @@ void main() {
             productId: 'product1',
             customerId: 'customer1',
             orderItemId: 'orderItem1',
+            userName: 'Test User',
             rating: 5,
             reviewText: 'Excellent',
             tags: const ['quality'],
@@ -140,7 +143,7 @@ void main() {
 
       test('should clear error after successful submission', () async {
         // Arrange
-        reviewProvider._error = 'Previous error';
+        reviewProvider.error = 'Previous error';
         final reviews = [
           ProductReviewModel(
             id: 'review1',
@@ -148,6 +151,7 @@ void main() {
             productId: 'product1',
             customerId: 'customer1',
             orderItemId: 'orderItem1',
+            userName: 'Test User',
             rating: 4,
             reviewText: 'Good',
             tags: const [],
@@ -309,6 +313,7 @@ void main() {
             productId: 'product1',
             customerId: 'customer1',
             orderItemId: 'orderItem1',
+            userName: 'Test User',
             rating: 3,
             reviewText: 'Test',
             tags: const [],
@@ -328,7 +333,7 @@ void main() {
 
       test('should clear error when requested', () {
         // Arrange
-        reviewProvider._error = 'Some error message';
+        reviewProvider.error = 'Some error message';
 
         // Act
         reviewProvider.clearError();
@@ -521,7 +526,7 @@ void main() {
         });
 
         // Act
-        reviewProvider._error = 'Test error';
+        reviewProvider.error = 'Test error';
         reviewProvider.notifyListeners();
 
         // Assert

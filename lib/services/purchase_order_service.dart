@@ -1,6 +1,6 @@
-import 'package:fufaji/models/inventory_models.dart';
+import 'package:fufajis_online/models/inventory_models.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:fufaji/utils/analytics_performance.dart';
+import 'package:fufajis_online/utils/analytics_performance.dart';
 import 'dart:developer' as developer;
 
 /// Purchase Order service
@@ -109,7 +109,7 @@ class PurchaseOrderService {
           .orderBy('created_at', descending: true);
 
       if (status != null) {
-        query = query.where('status', isEqualTo: status) as Query<Map<String, dynamic>>;
+        query = query.where('status', isEqualTo: status);
       }
 
       final snapshot = await query.get();
@@ -342,8 +342,8 @@ class PurchaseOrderService {
       notes: data['notes'] as String?,
       createdBy: data['created_by'] as String,
       approvedBy: data['approved_by'] as String?,
-      createdAt: DateTime.parse(data['created_at'] as String),
-      approvedAt: data['approved_at'] != null ? DateTime.parse(data['approved_at'] as String) : null,
+      createdAt: (data['created_at'] as Timestamp).toDate(),
+      approvedAt: data['approved_at'] != null ? (data['approved_at'] as Timestamp).toDate() : null,
       items: items,
     );
   }
@@ -351,5 +351,55 @@ class PurchaseOrderService {
   void _clearPOCache() {
     developer.log('Clearing PO cache');
     AnalyticsPerformance.clearCacheKey('purchase_orders');
+  }
+
+  /// Creates a purchase order from a scanned bill
+  Future<void> createPOFromBillScan({
+    required String shopId,
+    required String supplierName,
+    required String billNumber,
+    required DateTime billDate,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    try {
+      developer.log('Creating PO from bill scan: $billNumber');
+
+      final totalAmount = items.fold(0.0, (sum, item) => sum + (item['total'] as num).toDouble());
+
+      final docRef = await _firestore.collection('$_collectionPrefix/purchase_orders').add({
+        'shop_id': shopId,
+        'supplier_name': supplierName,
+        'po_number': 'PO-SCAN-$billNumber',
+        'bill_number': billNumber,
+        'bill_date': Timestamp.fromDate(billDate),
+        'status': 'received',
+        'total_amount': totalAmount,
+        'created_at': FieldValue.serverTimestamp(),
+        'updated_at': FieldValue.serverTimestamp(),
+        'source': 'bill_scan',
+      });
+
+      // Add items as subcollection
+      final batch = _firestore.batch();
+      for (final item in items) {
+        final itemRef = docRef.collection('items').doc();
+        batch.set(itemRef, {
+          'product_id': item['matchedProductId'],
+          'product_name': item['name'],
+          'quantity': item['quantity'],
+          'unit': item['unit'],
+          'unit_cost': (item['total'] as num).toDouble() / (item['quantity'] as num).toDouble(),
+          'total_cost': (item['total'] as num).toDouble(),
+          'quantity_received': item['quantity'],
+        });
+      }
+      await batch.commit();
+
+      developer.log('Successfully created PO from bill scan');
+      _clearPOCache();
+    } catch (e) {
+      developer.log('Error creating PO from bill scan: $e', error: e);
+      rethrow;
+    }
   }
 }

@@ -80,9 +80,21 @@ router.get('/app-config', async (req, res) => {
         },
 
         // Supabase Configuration (PUBLIC KEYS ONLY!)
+        // FIX 2026-07-27 (D3): this previously read ONLY SUPABASE_PUBLISHABLE_KEY.
+        // Render has the variable named SUPABASE_ANON_KEY, so anonKey was always
+        // '' -> the Flutter app silently skipped Supabase.initialize() and the
+        // PostgreSQL source-of-truth was offline on every launch.
+        // Accept every name we use across environments.
         supabase: {
-          url: process.env.SUPABASE_URL || 'https://mxjtgpunctckovtuyfmz.supabase.co',
-          anonKey: process.env.SUPABASE_PUBLISHABLE_KEY || '',
+          url:
+            process.env.SUPABASE_URL ||
+            process.env.SUPABASE_PROJECT_URL ||
+            'https://mxjtgpunctckovtuyfmz.supabase.co',
+          anonKey:
+            process.env.SUPABASE_PUBLISHABLE_KEY ||
+            process.env.SUPABASE_ANON_KEY ||
+            process.env.SUPABASE_KEY ||
+            '',
         },
 
         // Feature Flags (can add more as needed)
@@ -125,6 +137,18 @@ router.get('/app-config', async (req, res) => {
       },
       timestamp: new Date().toISOString(),
     };
+
+    // FIX 2026-07-27 (D3): loud guard. Supabase PostgreSQL is the declared
+    // source of truth (CLAUDE.md §Database). If we hand the app an empty
+    // anonKey the app cannot write orders/inventory/wallets at all, so make
+    // that impossible to miss in Render logs instead of silently shipping ''.
+    if (!safeConfig.data.supabase.anonKey) {
+      console.error(
+        '[config] CRITICAL: Supabase anonKey is empty. Set SUPABASE_ANON_KEY ' +
+          '(or SUPABASE_PUBLISHABLE_KEY) in the Render environment. ' +
+          'The Flutter app will run with NO source-of-truth database.'
+      );
+    }
 
     // Cache for 1 hour in client
     res.set('Cache-Control', 'public, max-age=3600');

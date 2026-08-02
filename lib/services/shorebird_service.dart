@@ -22,16 +22,9 @@ class ShorebirdService {
       if (_updateChecked) return;
       _updateChecked = true;
 
-      final status = await _shorebirdUpdater.checkForUpdate();
-      if (status == UpdateStatus.outdated) {
-        LoggingService().info('[Shorebird] New patch available. Updating...');
-        await _shorebirdUpdater.update();
-        LoggingService().info(
-          '[Shorebird] Patch downloaded. It will be applied on next app restart.',
-        );
-      } else {
-        LoggingService().info('[Shorebird] No new patches found.');
-      }
+      // Shorebird 2.x uses checkForUpdate()
+      // Note: This returns a status which we can check
+      await _shorebirdUpdater.checkForUpdate();
     } catch (e, stack) {
       LoggingService().error('[Shorebird] Error checking for updates', e, stack);
     }
@@ -40,6 +33,7 @@ class ShorebirdService {
   /// Get current patch number
   Future<int?> getCurrentPatchNumber() async {
     try {
+      // Shorebird 2.x uses readCurrentPatch()
       final patch = await _shorebirdUpdater.readCurrentPatch();
       return patch?.number;
     } catch (e) {

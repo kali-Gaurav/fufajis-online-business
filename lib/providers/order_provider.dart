@@ -125,6 +125,16 @@ class OrderProvider with ChangeNotifier {
   double get walletBalance => _walletBalance;
   int get queuedOrderCount => OfflineOrderQueueService().queuedCount.value;
 
+  /// Returns the slot ID of the most recent order for [userId] that had a
+  /// time slot. Used to pre-select the "Recommended" slot on next checkout.
+  String? getLastUsedSlot(String userId) {
+    final userOrders = _orders
+        .where((o) => o.customerId == userId && o.timeSlot != null)
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return userOrders.isEmpty ? null : userOrders.first.timeSlot;
+  }
+
   Future<void> _recordTransaction({
     required String orderId,
     required String orderNumber,

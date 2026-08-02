@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../models/product_model.dart';
 import '../../models/product_review_model.dart';
 import '../../utils/app_theme.dart';
@@ -42,6 +44,11 @@ class _PostDeliveryReviewModalState extends State<PostDeliveryReviewModal> {
   }
 
   void _submitReview() {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final user = auth.currentUser;
+    final customerId = user?.id ?? 'guest';
+    final userName = user?.name ?? 'Guest';
+
     List<ProductReviewModel> reviews = [];
 
     if (_rateAllTogether) {
@@ -58,13 +65,15 @@ class _PostDeliveryReviewModalState extends State<PostDeliveryReviewModal> {
       for (var product in widget.products) {
         reviews.add(
           ProductReviewModel(
-            id: 'review_${DateTime.now().millisecondsSinceEpoch}',
+            id: 'review_${DateTime.now().millisecondsSinceEpoch}_${product.id}',
             orderId: widget.orderId,
             productId: product.id,
-            customerId: 'current_customer', // Will be replaced with actual customer ID
-            orderItemId: 'order_item_${product.id}',
+            customerId: customerId,
+            orderItemId: '',
+            userName: userName,
+            userImage: user?.profileImage,
             rating: _overallRating,
-            reviewText: _overallFeedback.isEmpty ? null : _overallFeedback,
+            comment: _overallFeedback.isEmpty ? null : _overallFeedback,
             tags: [],
             createdAt: DateTime.now(),
             updatedAt: DateTime.now(),
@@ -86,13 +95,15 @@ class _PostDeliveryReviewModalState extends State<PostDeliveryReviewModal> {
 
         reviews.add(
           ProductReviewModel(
-            id: 'review_${DateTime.now().millisecondsSinceEpoch}',
+            id: 'review_${DateTime.now().millisecondsSinceEpoch}_${product.id}',
             orderId: widget.orderId,
             productId: product.id,
-            customerId: 'current_customer',
-            orderItemId: 'order_item_${product.id}',
+            customerId: customerId,
+            orderItemId: '',
+            userName: userName,
+            userImage: user?.profileImage,
             rating: rating,
-            reviewText: (_productFeedback[product.id] ?? '').isEmpty
+            comment: (_productFeedback[product.id] ?? '').isEmpty
                 ? null
                 : _productFeedback[product.id],
             tags: [],

@@ -368,7 +368,7 @@ class SupplierService {
           .from('supplier_orders')
           .select()
           .eq('supplier_id', supplierId)
-          .in_('status', ['confirmed', 'processing'])
+          .inFilter('status', ['confirmed', 'processing'])
           .count();
 
       // Fetch this month's metrics
@@ -387,7 +387,7 @@ class SupplierService {
           .from('supplier_payments')
           .select()
           .eq('supplier_id', supplierId)
-          .in_('status', ['pending', 'processing'])
+          .inFilter('status', ['pending', 'processing'])
           .order('created_at', ascending: false);
 
       debugPrint('[SupplierService] Dashboard data loaded');
@@ -571,8 +571,10 @@ class SupplierService {
         .from('supplier_payments')
         .stream(primaryKey: ['id'])
         .eq('supplier_id', supplierId)
-        .in_('status', ['pending', 'processing'])
         .order('created_at', ascending: false)
-        .map((payments) => payments.map((p) => SupplierPayment.fromJson(p)).toList());
+        .map((payments) => payments
+            .where((p) => ['pending', 'processing'].contains(p['status']))
+            .map((p) => SupplierPayment.fromJson(p))
+            .toList());
   }
 }

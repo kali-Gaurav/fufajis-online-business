@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:http/http.dart' as http;
+import 'runtime_config_service.dart';
 
 class SecretConfig {
   final String razorpayKeyId;
@@ -158,7 +159,7 @@ class SecureConfigService {
       // Call Supabase Edge Function
       final response = await http.get(
         Uri.parse(
-          '${supabase.supabaseUrl}/functions/v1/get-secrets',
+          '${RuntimeConfig.instance.supabaseUrl}/functions/v1/get-secrets',
         ),
         headers: {
           'Authorization': 'Bearer ${session.accessToken}',

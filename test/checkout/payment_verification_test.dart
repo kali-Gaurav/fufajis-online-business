@@ -1,7 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fufajis_online/services/razorpay_service.dart';
 import 'package:fufajis_online/services/payment_verification_service.dart';
-import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 void main() {
   group('Payment Verification', () {
@@ -12,13 +10,13 @@ void main() {
     });
 
     group('Signature Verification', () {
-      test('should verify valid Razorpay payment signature', () {
+      test('should verify valid Razorpay payment signature', () async {
         // Example from Razorpay docs
         final orderId = 'order_DBJOWzybf0sJbb';
         final paymentId = 'pay_DBJOWzybf0sJbb';
         final signature = 'expectedSignatureHash';
 
-        final isValid = verificationService.verifySignature(
+        final isValid = await verificationService.verifySignature(
           paymentId: paymentId,
           orderId: orderId,
           signature: signature,
@@ -28,12 +26,12 @@ void main() {
         expect(isValid, isA<bool>());
       });
 
-      test('should reject invalid signature', () {
+      test('should reject invalid signature', () async {
         const paymentId = 'pay_invalid';
         const orderId = 'order_invalid';
         const invalidSignature = 'wrong_signature_hash';
 
-        final isValid = verificationService.verifySignature(
+        final isValid = await verificationService.verifySignature(
           paymentId: paymentId,
           orderId: orderId,
           signature: invalidSignature,
@@ -42,12 +40,12 @@ void main() {
         expect(isValid, isFalse);
       });
 
-      test('should reject tampered payment data', () {
+      test('should reject tampered payment data', () async {
         const paymentId = 'pay_DBJOWzybf0sJbb';
         const orderId = 'order_DBJOWzybf0sJbb';
         const tampered = 'tampered_signature';
 
-        final isValid = verificationService.verifySignature(
+        final isValid = await verificationService.verifySignature(
           paymentId: paymentId,
           orderId: orderId,
           signature: tampered,
@@ -56,12 +54,12 @@ void main() {
         expect(isValid, isFalse);
       });
 
-      test('should handle empty signature', () {
+      test('should handle empty signature', () async {
         const paymentId = 'pay_DBJOWzybf0sJbb';
         const orderId = 'order_DBJOWzybf0sJbb';
         const emptySignature = '';
 
-        final isValid = verificationService.verifySignature(
+        final isValid = await verificationService.verifySignature(
           paymentId: paymentId,
           orderId: orderId,
           signature: emptySignature,
@@ -70,18 +68,16 @@ void main() {
         expect(isValid, isFalse);
       });
 
-      test('should handle null signature', () {
+      test('should handle missing signature', () async {
         const paymentId = 'pay_DBJOWzybf0sJbb';
         const orderId = 'order_DBJOWzybf0sJbb';
 
-        expect(
-          () => verificationService.verifySignature(
-            paymentId: paymentId,
-            orderId: orderId,
-            signature: '',
-          ),
-          isA<bool>(),
+        final isValid = await verificationService.verifySignature(
+          paymentId: paymentId,
+          orderId: orderId,
+          signature: '',
         );
+        expect(isValid, isFalse);
       });
     });
 
@@ -341,18 +337,16 @@ void main() {
         );
       });
 
-      test('should handle missing payment response', () {
+      test('should handle missing payment response', () async {
         const paymentId = 'pay_invalid';
         const orderId = 'order_123';
 
-        expect(
-          () => verificationService.verifySignature(
-            paymentId: paymentId,
-            orderId: orderId,
-            signature: 'any_sig',
-          ),
-          returnsNormally,
+        await verificationService.verifySignature(
+          paymentId: paymentId,
+          orderId: orderId,
+          signature: 'any_sig',
         );
+        // Test passes if no exception
       });
 
       test('should handle malformed webhook payload', () {
@@ -369,12 +363,12 @@ void main() {
         );
       });
 
-      test('should log verification errors', () {
+      test('should log verification errors', () async {
         const paymentId = 'pay_error';
         const orderId = 'order_error';
 
         // Should not throw, should log
-        verificationService.verifySignature(
+        await verificationService.verifySignature(
           paymentId: paymentId,
           orderId: orderId,
           signature: 'bad_sig',
@@ -386,14 +380,14 @@ void main() {
     });
 
     group('Performance', () {
-      test('should verify signature quickly', () {
+      test('should verify signature quickly', () async {
         const paymentId = 'pay_123';
         const orderId = 'order_123';
         const signature = 'sig_123';
 
         final stopwatch = Stopwatch()..start();
 
-        verificationService.verifySignature(
+        await verificationService.verifySignature(
           paymentId: paymentId,
           orderId: orderId,
           signature: signature,
@@ -401,8 +395,8 @@ void main() {
 
         stopwatch.stop();
 
-        // Verification should complete in under 100ms
-        expect(stopwatch.elapsedMilliseconds, lessThan(100));
+        // Verification should complete quickly (allowing for async overhead in tests)
+        expect(stopwatch.elapsedMilliseconds, lessThan(500));
       });
 
       test('should validate amount quickly', () {
@@ -423,12 +417,12 @@ void main() {
     });
 
     group('Security', () {
-      test('should handle SQL injection in signature', () {
+      test('should handle SQL injection in signature', () async {
         const paymentId = 'pay_123';
         const orderId = 'order_123';
         const maliciousSignature = "' OR '1'='1";
 
-        final isValid = verificationService.verifySignature(
+        final isValid = await verificationService.verifySignature(
           paymentId: paymentId,
           orderId: orderId,
           signature: maliciousSignature,
@@ -453,12 +447,12 @@ void main() {
         );
       });
 
-      test('should not leak sensitive data in error messages', () {
+      test('should not leak sensitive data in error messages', () async {
         const paymentId = 'pay_123';
         const orderId = 'order_123';
 
         // Should not expose full signature in error
-        verificationService.verifySignature(
+        await verificationService.verifySignature(
           paymentId: paymentId,
           orderId: orderId,
           signature: 'bad_signature_do_not_leak_full_sig',

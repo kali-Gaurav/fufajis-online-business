@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/subscription_service.dart';
 import '../../utils/app_theme.dart';
+import 'subscription_detail_screen.dart';
 
 class CustomerSubscriptionsScreen extends StatefulWidget {
   const CustomerSubscriptionsScreen({Key? key}) : super(key: key);
@@ -27,7 +28,7 @@ class _CustomerSubscriptionsScreenState extends State<CustomerSubscriptionsScree
         foregroundColor: AppTheme.grey900,
         elevation: 0,
       ),
-      body: StreamBuilder<List<Subscription>>(
+      body: StreamBuilder<List<SubscriptionModel>>(
         stream: _subscriptionService.watchCustomerSubscriptions(
           _supabase.client.auth.currentUser?.id ?? '',
         ),
@@ -118,7 +119,7 @@ class _CustomerSubscriptionsScreenState extends State<CustomerSubscriptionsScree
     );
   }
 
-  List<Subscription> _getFilteredSubscriptions(List<Subscription> all) {
+  List<SubscriptionModel> _getFilteredSubscriptions(List<SubscriptionModel> all) {
     switch (_selectedTab) {
       case 0:
         return all.where((s) => s.status == 'active').toList();
@@ -183,7 +184,7 @@ class _CustomerSubscriptionsScreenState extends State<CustomerSubscriptionsScree
     );
   }
 
-  Widget _buildSubscriptionCard(BuildContext context, Subscription sub) {
+  Widget _buildSubscriptionCard(BuildContext context, SubscriptionModel sub) {
     final statusColor = _getStatusColor(sub.status);
     final nextDelivery = sub.nextDeliveryDate;
     final daysUntilDelivery = nextDelivery?.difference(DateTime.now()).inDays ?? 0;
@@ -287,7 +288,7 @@ class _CustomerSubscriptionsScreenState extends State<CustomerSubscriptionsScree
     );
   }
 
-  void _openDetailScreen(BuildContext context, Subscription sub) {
+  void _openDetailScreen(BuildContext context, SubscriptionModel sub) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -296,7 +297,7 @@ class _CustomerSubscriptionsScreenState extends State<CustomerSubscriptionsScree
     );
   }
 
-  void _showActionsMenu(BuildContext context, Subscription sub) {
+  void _showActionsMenu(BuildContext context, SubscriptionModel sub) {
     showModalBottomSheet(
       context: context,
       builder: (context) => Column(
@@ -338,7 +339,7 @@ class _CustomerSubscriptionsScreenState extends State<CustomerSubscriptionsScree
     );
   }
 
-  Future<void> _pauseSubscription(Subscription sub) async {
+  Future<void> _pauseSubscription(SubscriptionModel sub) async {
     final result = await showDialog<int>(
       context: context,
       builder: (context) => AlertDialog(
@@ -363,7 +364,7 @@ class _CustomerSubscriptionsScreenState extends State<CustomerSubscriptionsScree
 
     if (result != null && mounted) {
       try {
-        await _subscriptionService.pauseSubscription(sub.id, result);
+        await _subscriptionService.pauseSubscription(sub.id, pauseDays: result);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Subscription paused successfully')),
         );
@@ -375,7 +376,7 @@ class _CustomerSubscriptionsScreenState extends State<CustomerSubscriptionsScree
     }
   }
 
-  Future<void> _resumeSubscription(Subscription sub) async {
+  Future<void> _resumeSubscription(SubscriptionModel sub) async {
     try {
       await _subscriptionService.resumeSubscription(sub.id);
       if (mounted) {
@@ -392,7 +393,7 @@ class _CustomerSubscriptionsScreenState extends State<CustomerSubscriptionsScree
     }
   }
 
-  Future<void> _showCancelDialog(Subscription sub) async {
+  Future<void> _showCancelDialog(SubscriptionModel sub) async {
     final reasonController = TextEditingController();
     final result = await showDialog<bool>(
       context: context,
@@ -501,6 +502,3 @@ class _CustomerSubscriptionsScreenState extends State<CustomerSubscriptionsScree
     return '${date.day}/${date.month}/${date.year}';
   }
 }
-
-// Import required for detail screen
-import 'subscription_detail_screen.dart';

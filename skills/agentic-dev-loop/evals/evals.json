@@ -1,0 +1,26 @@
+{
+  "skill_name": "agentic-dev-loop",
+  "evals": [
+    {
+      "id": 0,
+      "eval_name": "cart-bug-full-loop",
+      "prompt": "There's a small cart web app in this folder. When I change the quantity of an item, the total doesn't update — it always charges as if qty is 1. Run the dev loop on this end to end: spec it, implement the fix, review it, verify it, and prep the PR. I approve any reasonable spec, proceed autonomously and don't wait for me.",
+      "expected_output": "A .loop/<slug>/ directory with spec.md (binary exit criteria), the qty bug actually fixed in app.js, review.md with findings table, evidence/ with verification proof, and handoff.md with copy-paste git commands and PR body.",
+      "files": ["fixtures/cart-app"]
+    },
+    {
+      "id": 1,
+      "eval_name": "monitor-resume-ci-failure",
+      "prompt": "Check the loop. The CI log from PR #42 just came in — it's saved at ci-log.txt in this folder. Handle whatever it says, proceed autonomously.",
+      "expected_output": "Agent reads .loop/coupon-cap/state.md, recognizes phase=monitor, diagnoses the CI failure (maxDiscount cap not applied in src/discount.js), fixes it, re-runs the test to green, increments cycle, appends log entries to state.md, and produces an updated handoff.",
+      "files": ["fixtures/monitor-resume"]
+    },
+    {
+      "id": 2,
+      "eval_name": "vague-feature-spec-first",
+      "prompt": "build this end to end: add search to my notes app in this folder. I approve any reasonable spec, proceed autonomously.",
+      "expected_output": "Agent writes a spec with scope, non-goals, and 3+ objectively checkable exit criteria BEFORE implementing; implements search; runs review and verification with evidence; produces PR handoff.",
+      "files": ["fixtures/notes-app"]
+    }
+  ]
+}

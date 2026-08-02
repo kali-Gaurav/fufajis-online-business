@@ -6,7 +6,7 @@ import 'api_client.dart';
 // DATA MODELS
 // ============================================================================
 
-class Subscription {
+class SubscriptionModel {
   final String id;
   final String customerId;
   final String shopId;
@@ -28,7 +28,7 @@ class Subscription {
   final DateTime updatedAt;
   final DateTime? cancelledAt;
 
-  Subscription({
+  SubscriptionModel({
     required this.id,
     required this.customerId,
     required this.shopId,
@@ -51,9 +51,9 @@ class Subscription {
     this.cancelledAt,
   });
 
-  factory Subscription.fromJson(Map<String, dynamic> json) {
+  factory SubscriptionModel.fromJson(Map<String, dynamic> json) {
     final itemsJson = (json['items'] as List?)?.cast<Map<String, dynamic>>() ?? [];
-    return Subscription(
+    return SubscriptionModel(
       id: json['id'] ?? '',
       customerId: json['customer_id'] ?? '',
       shopId: json['shop_id'] ?? '',
@@ -281,7 +281,7 @@ class SubscriptionService {
     }
   }
 
-  Future<Subscription?> getSubscription(String subscriptionId) async {
+  Future<SubscriptionModel?> getSubscription(String subscriptionId) async {
     try {
       debugPrint('[SubscriptionService] Fetching subscription $subscriptionId');
 
@@ -296,14 +296,14 @@ class SubscriptionService {
         return null;
       }
 
-      return Subscription.fromJson(response);
+      return SubscriptionModel.fromJson(response);
     } catch (e) {
       debugPrint('[SubscriptionService] Error fetching subscription: $e');
       rethrow;
     }
   }
 
-  Future<List<Subscription>> getCustomerSubscriptions(String customerId) async {
+  Future<List<SubscriptionModel>> getCustomerSubscriptions(String customerId) async {
     try {
       debugPrint('[SubscriptionService] Fetching subscriptions for customer $customerId');
 
@@ -313,7 +313,7 @@ class SubscriptionService {
           .eq('customer_id', customerId)
           .order('created_at', ascending: false);
 
-      return response.map((s) => Subscription.fromJson(s)).toList();
+      return response.map((s) => SubscriptionModel.fromJson(s)).toList();
     } catch (e) {
       debugPrint('[SubscriptionService] Error fetching customer subscriptions: $e');
       rethrow;
@@ -444,7 +444,7 @@ class SubscriptionService {
   }
 
   // Get high-risk subscriptions (churn_risk > 0.7)
-  Future<List<Subscription>> getHighRiskSubscriptions({int limit = 50}) async {
+  Future<List<SubscriptionModel>> getHighRiskSubscriptions({int limit = 50}) async {
     try {
       debugPrint('[SubscriptionService] Fetching high-risk subscriptions');
 
@@ -456,7 +456,7 @@ class SubscriptionService {
           .order('churn_risk', ascending: false)
           .limit(limit);
 
-      return response.map((s) => Subscription.fromJson(s)).toList();
+      return response.map((s) => SubscriptionModel.fromJson(s)).toList();
     } catch (e) {
       debugPrint('[SubscriptionService] Error fetching high-risk subscriptions: $e');
       rethrow;
@@ -541,7 +541,7 @@ class SubscriptionService {
   // REAL-TIME STREAMS
   // ──────────────────────────────────────────────────────────────────────
 
-  Stream<List<Subscription>> watchCustomerSubscriptions(String customerId) {
+  Stream<List<SubscriptionModel>> watchCustomerSubscriptions(String customerId) {
     debugPrint('[SubscriptionService] Watching subscriptions for customer $customerId');
 
     return _supabase.client
@@ -549,7 +549,7 @@ class SubscriptionService {
         .stream(primaryKey: ['id'])
         .eq('customer_id', customerId)
         .order('created_at', ascending: false)
-        .map((subscriptions) => subscriptions.map((s) => Subscription.fromJson(s)).toList());
+        .map((subscriptions) => subscriptions.map((s) => SubscriptionModel.fromJson(s)).toList());
   }
 
   // ──────────────────────────────────────────────────────────────────────
